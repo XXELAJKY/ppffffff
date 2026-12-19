@@ -22,7 +22,7 @@ with sync_playwright() as p:
         with pg.expect_download(timeout=60000) as d: pg.get_by_role('button', name='Uložiť', exact=True).click()
         path = f'{OUT}/{name}'; d.value.save_as(path); return path
     pg.goto(BASE)
-    opendoc(FIX + '/test.pdf'); pg.get_by_role('button', name='Upraviť text', exact=True).click(); pg.wait_for_timeout(400)
+    opendoc(FIX + '/test.pdf'); pg.get_by_role('button', name='Upraviť text', exact=True).first.click(); pg.wait_for_timeout(400)
     def replace(permanent):
         pg.get_by_role('button', name='Nájsť a nahradiť všade…').click()
         pg.locator('.modal input.wide').nth(0).fill('Zhotovitel'); pg.locator('.modal input.wide').nth(1).fill('Zhotoviteľ ČŠŽ')
@@ -45,7 +45,7 @@ with sync_playwright() as p:
     raw = subprocess.run(['qpdf', '--qdf', '--object-streams=disable', '--stream-data=uncompress', f2, OUT + '/p.qdf'], capture_output=True); data = open(OUT + '/p.qdf', 'rb').read()
     check('natrvalo: v súbore nezostalo pôvodné slovo na strane 1', data.count(b'Zhotovitel') == 11 * 12, str(data.count(b'Zhotovitel')))
     # úprava klikom na text
-    opendoc(FIX + '/test.pdf'); pg.get_by_role('button', name='Upraviť text', exact=True).click(); pg.wait_for_timeout(500)
+    opendoc(FIX + '/test.pdf'); pg.get_by_role('button', name='Upraviť text', exact=True).first.click(); pg.wait_for_timeout(500)
     def click_edit(word, newword, perm=False):
         sp = pg.locator('.textLayer span').filter(has_text=word).first.bounding_box()
         pg.mouse.move(sp['x'] + 5, sp['y'] + sp['height'] / 2); pg.wait_for_timeout(500)
@@ -61,7 +61,7 @@ with sync_playwright() as p:
     # po OCR sa text dá upraviť
     opendoc(FIX + '/scan.pdf'); pg.get_by_role('button', name='OCR', exact=True).click()
     pg.get_by_role('button', name='Rozpoznať text…').click(); pg.wait_for_selector('.modal'); pg.get_by_role('button', name='Rozpoznať', exact=False).last.click(); settle()
-    pg.get_by_role('button', name='Upraviť text', exact=True).click(); pg.wait_for_timeout(800)
+    pg.get_by_role('button', name='Upraviť text', exact=True).first.click(); pg.wait_for_timeout(800)
     click_edit('Kapitola', 'KAPITOLA2')
     f4 = save('ocr_edit.pdf'); tp4 = subprocess.run(['pdftotext', f4, '-'], capture_output=True, text=True).stdout
     check('po OCR: úprava klikom funguje', 'KAPITOLA2' in tp4, tp4[:100])

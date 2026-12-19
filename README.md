@@ -16,7 +16,8 @@ Verzia **0.5.1**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a valid�
 | Ochrana | heslo na otvorenie (AES-256), heslo vlastníka, obmedzenia tlače, kopírovania a úprav, odstránenie ochrany |
 | Upraviť text | klik na text a prepísanie, aj po OCR; nájsť a nahradiť všade (obmedzená úprava, pozri nižšie) |
 | Redakcia | trvalé zakrytie označených oblastí alebo nájdeného textu |
-| OCR | rozpoznanie textu v skenoch (slovenčina, čeština, angličtina), offline |
+| OCR | rozpoznanie textu v skenoch (slovenčina, čeština, angličtina), offline; text sa zapíše po riadkoch a dá sa ďalej upravovať |
+| Uložiť ako Word / text | text dokumentu (aj po OCR) ako `.docx` alebo `.txt` na voľnú úpravu, bez obrázkov a pôvodného rozloženia |
 | Nástroje | porovnanie dvoch PDF, zmenšenie veľkosti, odstránenie metadát, export strán do PNG/JPG |
 | Všeobecne | späť/znova (Ctrl/⌘+Z, Ctrl/⌘+Y), uložiť (Ctrl/⌘+S), uložiť ako, ochrana pred stratou neuložených zmien |
 
@@ -68,6 +69,7 @@ python3 tests/e2e.py          # etapa 0: prehliadanie
 python3 tests/e2e_v02.py      # strany a anotácie
 python3 tests/e2e_v03.py      # formuláre, podpisy, heslo, export (potrebuje /tmp/t/cert.p12 s heslom "heslo" a cert.pem)
 python3 tests/e2e_v04.py      # OCR, redakcia, porovnanie, optimalizácia
+python3 tests/e2e_v06.py      # OCR po riadkoch, úprava po OCR, uloženie ako Word/TXT
 python3 tests/e2e_v05.py      # nahradenie textu
 ```
 Potrebné: `playwright`, `pypdf`, `reportlab`, `pillow`, `pyhanko`, `poppler-utils`, `qpdf`.

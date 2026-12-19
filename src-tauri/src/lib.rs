@@ -1,7 +1,7 @@
 use tauri::ipc::Response;
 
 const READ_EXT: &[&str] = &["pdf", "p12", "pfx", "png", "jpg", "jpeg"];
-const WRITE_EXT: &[&str] = &["pdf", "png", "jpg", "jpeg", "zip"];
+const WRITE_EXT: &[&str] = &["pdf", "png", "jpg", "jpeg", "zip", "txt", "docx"];
 
 fn has_ext(p: &std::path::Path, allowed: &[&str]) -> bool {
     p.extension()

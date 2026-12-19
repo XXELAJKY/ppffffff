@@ -61,21 +61,38 @@ export async function ocrPdf(
       onProgress(i, pages.length, `Strana ${n}: rozpoznávanie…`);
       const res = await worker.recognize(cv, {}, { blocks: true });
       const words: Word[] = [];
+      // Text sa zapisuje po riadkoch (nie po slovách), aby sa dal ďalej upravovať a exportovať ako súvislý text.
+      // Veľká medzera (stĺpce, tabuľky) riadok rozdelí na samostatné úseky.
       for (const b of res.data.blocks ?? [])
         for (const p of b.paragraphs)
-          for (const l of p.lines)
-            for (const w of l.words) {
-              const t = w.text.trim();
-              if (!t || w.confidence < 20) continue;
-              const { x0, x1, y0, y1 } = w.bbox;
-              // základná čiara ≈ spodok slova (bez podčiarkov a zostupov to stačí)
-              const [ax, ay] = vp.convertToPdfPoint(x0, y1);
-              const [bx, by] = vp.convertToPdfPoint(x1, y1);
-              words.push({ text: t, x1: ax, y1: ay, x2: bx, y2: by, h: ((y1 - y0) * 72) / dpi });
+          for (const l of p.lines) {
+            const ws = l.words.filter((w) => w.text.trim() && w.confidence >= 20);
+            if (!ws.length) continue;
+            const hs = ws.map((w) => w.bbox.y1 - w.bbox.y0).sort((a, c) => a - c);
+            const hpx = hs[Math.floor(hs.length / 2)];
+            const bl = l.baseline as { x0: number; y0: number; x1: number; y1: number; has_baseline?: boolean } | undefined;
+            const useBl = !!bl && bl.has_baseline !== false && bl.x1 > bl.x0;
+            const baseAt = (x: number, fallback: number) => (useBl && bl ? bl.y0 + ((bl.y1 - bl.y0) * (x - bl.x0)) / (bl.x1 - bl.x0) : fallback);
+            let seg: typeof ws = [];
+            const flush = () => {
+              if (!seg.length) return;
+              const f = seg[0].bbox;
+              const e = seg[seg.length - 1].bbox;
+              const [ax, ay] = vp.convertToPdfPoint(f.x0, baseAt(f.x0, f.y1));
+              const [bx, by] = vp.convertToPdfPoint(e.x1, baseAt(e.x1, e.y1));
+              words.push({ text: seg.map((w) => w.text.trim()).join(' '), x1: ax, y1: ay, x2: bx, y2: by, h: (hpx * 72) / dpi });
+              seg = [];
+            };
+            for (const w of ws) {
+              const prev = seg[seg.length - 1];
+              if (prev && w.bbox.x0 - prev.bbox.x1 > hpx * 3) flush();
+              seg.push(w);
             }
+            flush();
+          }
       found.set(n, words);
       cv.width = cv.height = 0;
-      onProgress(i + 1, pages.length, `Strana ${n}: hotovo (${words.length} slov)`);
+      onProgress(i + 1, pages.length, `Strana ${n}: hotovo (${words.length} riadkov)`);
     }
   } finally {
     await worker.terminate();
@@ -103,12 +120,13 @@ export async function ocrPdf(
       const dy = w.y2 - w.y1;
       const len = Math.hypot(dx, dy);
       if (!len || !natural) continue;
-      const ang = Math.atan2(dy, dx);
+      let ang = Math.atan2(dy, dx);
+      if (Math.abs(ang) < 0.01) ang = 0; // takmer vodorovný riadok zarovnáme, aby sa dal upravovať klikom
       const c = Math.cos(ang);
       const s = Math.sin(ang);
       const tz = Math.max(10, Math.min(1000, (len / natural) * 100));
       lines.push(`${tz.toFixed(1)} Tz ${c.toFixed(5)} ${s.toFixed(5)} ${(-s).toFixed(5)} ${c.toFixed(5)} ${w.x1.toFixed(2)} ${w.y1.toFixed(2)} Tm /OcrF ${size.toFixed(2)} Tf ${glyphs} Tj`);
-      total++;
+      total += w.text.split(" ").length;
     }
     lines.push('ET', 'Q');
     const ctx = out.context;

@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { PDFDocument, rgb } from 'pdf-lib';
+import { PDFDocument, PDFArray, PDFName, PDFRawStream, PDFRef, decodePDFRawStream, rgb } from 'pdf-lib';
 import { embedUnicodeFont } from './fonts';
 import { findMarks, redact, type Mark } from './redact';
 
@@ -52,6 +52,11 @@ export async function applyReplace(
   const out = await PDFDocument.load(src, { updateMetadata: false });
   const font = await embedUnicodeFont(out);
   let overflow = 0;
+  if (!permanent) {
+    const byPage = new Map<number, ReplaceItem[]>();
+    for (const it of items) byPage.set(it.page, [...(byPage.get(it.page) ?? []), it]);
+    for (const [n, list] of byPage) dropOcrLines(out, n, list);
+  }
   for (const it of items) {
     const page = out.getPage(it.page - 1);
     const [x1, y1, x2, y2] = it.rect;
@@ -69,6 +74,40 @@ export async function applyReplace(
   return { bytes: await out.save({ useObjectStreams: false, updateFieldAppearances: false }), overflow };
 }
 
+/**
+ * Neviditeľný text po OCR je v samostatnom prúde obsahu (písmo /OcrF), jeden riadok = jeden príkaz Tj.
+ * Pri úprave sa pôvodný riadok z tejto vrstvy odstráni, aby hľadanie, kopírovanie a export do Wordu
+ * obsahovali len nový text (obraz skenu sa prekryje ako pri bežnom PDF).
+ */
+function dropOcrLines(out: PDFDocument, n: number, items: ReplaceItem[]) {
+  const page = out.getPage(n - 1);
+  const ctx = out.context;
+  const contents = page.node.lookup(PDFName.of('Contents'));
+  const refs: PDFRef[] = [];
+  if (contents instanceof PDFArray) for (let i = 0; i < contents.size(); i++) { const r = contents.get(i); if (r instanceof PDFRef) refs.push(r); }
+  else { const r = page.node.get(PDFName.of('Contents')); if (r instanceof PDFRef) refs.push(r); }
+  for (const ref of refs) {
+    const st = ctx.lookup(ref);
+    if (!(st instanceof PDFRawStream)) continue;
+    let text: string;
+    try {
+      text = new TextDecoder('latin1').decode(decodePDFRawStream(st).decode());
+    } catch {
+      continue;
+    }
+    if (!text.includes('/OcrF')) continue;
+    const lines = text.split('\n');
+    const keep = lines.filter((l) => {
+      const m = / (-?[\d.]+) (-?[\d.]+) Tm \/OcrF /.exec(l);
+      if (!m) return true;
+      const x = parseFloat(m[1]);
+      const y = parseFloat(m[2]);
+      return !items.some((it) => Math.abs(it.x! - x) < 0.5 && Math.abs(it.y! - y) < 0.5);
+    });
+    if (keep.length !== lines.length) ctx.assign(ref, ctx.flateStream(keep.join('\n')));
+  }
+}
+
 const itemCache = new WeakMap<PDFDocumentProxy, Map<number, ReplaceItem[]>>();
 
 /** Textové položky strany (celé riadky/úseky) ako obdĺžniky pre úpravu klikom. Otočený text sa preskočí. */
@@ -83,7 +122,7 @@ export async function textItems(doc: PDFDocumentProxy, n: number): Promise<Repla
   for (const it of tc.items as { str: string; transform: number[]; width: number }[]) {
     if (!it.str || !it.str.trim()) continue;
     const [a, b, c, d, e, f] = it.transform;
-    if (Math.abs(b) > 0.01 || Math.abs(c) > 0.01 || a <= 0) continue;
+    if (Math.abs(b) > a * 0.02 || Math.abs(c) > Math.abs(d) * 0.02 || a <= 0) continue;
     const size = Math.hypot(c, d) || 10;
     const W = it.width;
     out.push({

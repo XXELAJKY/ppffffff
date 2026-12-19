@@ -10,7 +10,8 @@ import { decrypt, encrypt, isEncrypted, optimize } from './ops/qpdf';
 import { OCR_LANGS, ocrPdf } from './ops/ocr';
 import { findMarks, redact, type Mark } from './ops/redact';
 import { parseRanges } from './ops/ranges';
-import { CompareDialog, FindMarksDialog, OcrDialog, RedactApplyDialog, ReplaceDialog, type OcrParams, type RedactParams, type ReplaceParams } from './components/Dialogs3';
+import { CompareDialog, FindMarksDialog, OcrDialog, RedactApplyDialog, ReplaceDialog, SaveAsDialog, type OcrParams, type RedactParams, type ReplaceParams, type SaveFormat } from './components/Dialogs3';
+import { exportDocx, exportTxt } from './ops/textexport';
 import { applyReplace, planReplace, textItemAt, type ReplaceItem } from './ops/textedit';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { addField, clearForm, flattenForm } from './ops/forms';
@@ -124,7 +125,7 @@ export default function App() {
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' | 'draw' | 'cert' | 'protect' | 'export' | 'ocr' | 'findmarks' | 'redactgo' | 'replace' } | { k: 'compare'; a: import('pdfjs-dist').PDFDocumentProxy; b: import('pdfjs-dist').PDFDocumentProxy; nameB: string; destroy: () => Promise<void> } | { k: 'split'; starts: number[] | null } | { k: 'sigs'; list: SigStatus[] }>(null);
+  const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' | 'draw' | 'cert' | 'protect' | 'export' | 'ocr' | 'findmarks' | 'redactgo' | 'replace' | 'saveas' } | { k: 'compare'; a: import('pdfjs-dist').PDFDocumentProxy; b: import('pdfjs-dist').PDFDocumentProxy; nameB: string; destroy: () => Promise<void> } | { k: 'split'; starts: number[] | null } | { k: 'sigs'; list: SigStatus[] }>(null);
   const [placing, setPlacing] = useState<Pending | null>(null);
   const [hlFields, setHlFields] = useState(true);
   const [hasForm, setHasForm] = useState(false);
@@ -141,6 +142,7 @@ export default function App() {
 
   /* ------- pomocné: ref-y pre nástroje ------- */
   const [askComment, setAskComment] = useState(false);
+  const [ocrDone, setOcrDone] = useState<number | null>(null);
   const live = useRef({ tool, color, inkWidth, author, askComment });
   live.current = { tool, color, inkWidth, author, askComment };
 
@@ -296,6 +298,7 @@ export default function App() {
       }
       setPage(1);
       setSel([]);
+      setOcrDone(null);
       setFileKey((k) => k + 1);
       setQuery('');
       setFind({ cur: 0, total: 0, notFound: false });
@@ -364,6 +367,35 @@ export default function App() {
       setBusy(null);
     }
   }, [busy, confirm, commitForms]);
+
+  /** Uloží text dokumentu ako Word alebo obyčajný text. */
+  const doExportText = useCallback(async (fmt: 'docx' | 'txt') => {
+    const cur = sess.current;
+    if (!cur || busy) return;
+    setError(null);
+    try {
+      setBusy('Pripravujem text…');
+      await commitForms();
+      const d = ctl.current!.doc!;
+      const prog = (n: number, t: number) => setBusy(`Pripravujem text: strana ${n} / ${t}`);
+      const base = cur.name.replace(/\.pdf$/i, '');
+      const data = fmt === 'docx' ? await exportDocx(d, base, prog) : await exportTxt(d, prog);
+      setBusy('Ukladám…');
+      const res = fmt === 'docx'
+        ? await saveFile(`${base}.docx`, data, { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ext: 'docx', label: 'Dokument Word' })
+        : await saveFile(`${base}.txt`, data, { mime: 'text/plain;charset=utf-8', ext: 'txt', label: 'Text' });
+      if (res) setInfo(`Uložené: ${res.name}`);
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy(null);
+    }
+  }, [busy, commitForms]);
+  const doSaveAs = (f: SaveFormat) => {
+    setDlg(null);
+    if (f === 'pdf') void doSave(true);
+    else void doExportText(f);
+  };
 
   useEffect(() => {
     if (!info) return;
@@ -684,7 +716,8 @@ export default function App() {
         await commitRef.current();
         const d = ctl.current!.doc!;
         const r = await ocrPdf(d, sess.current!.bytes, list, o.lang, o.dpi, (done, tot, info) => setBusy(`Rozpoznávanie textu: ${done} / ${tot} · ${info}`), () => cancelFlag.current);
-        setInfo(`Rozpoznaných slov: ${r.words}` + (r.skipped ? `, vynechaných znakov mimo písma: ${r.skipped}` : ''));
+        setInfo(`Rozpoznaných slov: ${r.words}` + (r.skipped ? `, vynechaných riadkov mimo písma: ${r.skipped}` : ''));
+        setOcrDone(r.words);
         void b;
         return r.bytes;
       });
@@ -941,7 +974,7 @@ export default function App() {
       const c = ctl.current;
       const inField = (e.target as HTMLElement)?.matches?.('input,textarea,select');
       if (k === 'o') { e.preventDefault(); void doOpen(); }
-      else if (k === 's' && doc) { e.preventDefault(); void doSave(e.shiftKey); }
+      else if (k === 's' && doc) { e.preventDefault(); if (e.shiftKey) setDlg({ k: 'saveas' }); else void doSave(false); }
       else if (k === 'z' && doc && !inField) { e.preventDefault(); void doUndo(e.shiftKey); }
       else if (k === 'y' && doc && !inField) { e.preventDefault(); void doUndo(true); }
       else if (k === 'f' && doc) { e.preventDefault(); searchRef.current?.focus(); searchRef.current?.select(); }
@@ -1033,7 +1066,7 @@ export default function App() {
         <button className="btn" disabled={!doc || !s?.canUndo || !!busy} onClick={() => doUndo(false)} title={s?.lastLabel ? `Späť: ${s.lastLabel}` : 'Späť'}>Späť</button>
         <button className="btn" disabled={!doc || !s?.canRedo || !!busy} onClick={() => doUndo(true)}>Znova</button>
         <button className="btn" disabled={!doc || !!busy} onClick={() => doSave(false)}>Uložiť</button>
-        <button className="btn" disabled={!doc || !!busy} onClick={() => doSave(true)}>Uložiť ako…</button>
+        <button className="btn" disabled={!doc || !!busy} onClick={() => setDlg({ k: 'saveas' })}>Uložiť ako…</button>
         <div className="sp" />
         <label className="srch">
           <span aria-hidden="true">⌕</span>
@@ -1154,7 +1187,10 @@ export default function App() {
         {mode === 'ocr' && (
           <>
             <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'ocr' })}>Rozpoznať text…</button>
-            <span className="hint">Z naskenovaných strán urobí vyhľadávateľný a kopírovateľný text.</span>
+            <span className="sep" />
+            <button className="btn" disabled={!doc || !!busy} onClick={() => chooseMode('edit')}>Upraviť text</button>
+            <button className="btn" disabled={!doc || !!busy} onClick={() => void doExportText('docx')}>Uložiť ako Word…</button>
+            <button className="btn" disabled={!doc || !!busy} onClick={() => void doExportText('txt')}>Uložiť ako text…</button>
           </>
         )}
         {mode === 'tools' && (
@@ -1163,6 +1199,8 @@ export default function App() {
             <button className="btn" disabled={!!busy} onClick={doOptimize}>Zmenšiť veľkosť súboru</button>
             <button className="btn" disabled={!!busy} onClick={doStripMeta}>Odstrániť metadáta</button>
             <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'export' })}>Exportovať obrázky…</button>
+            <button className="btn" disabled={!!busy} onClick={() => void doExportText('docx')}>Uložiť ako Word…</button>
+            <button className="btn" disabled={!!busy} onClick={() => void doExportText('txt')}>Uložiť ako text…</button>
           </>
         )}
         {mode === 'view' && null}
@@ -1274,7 +1312,8 @@ export default function App() {
             {mode === 'edit' && (
               <>
                 <h4>Úprava textu</h4>
-                <p>Kliknite na text na strane a prepíšte ho. Text sa upravuje po celých úsekoch (riadkoch).</p>
+                <p>Kliknite na text na strane a prepíšte ho. Text sa upravuje po celých riadkoch, aj v naskenovanom dokumente po OCR.</p>
+                <p>Na voľnú úpravu celého textu ho uložte ako <b>Word</b> (Uložiť ako…).</p>
                 <p>Úprava je <b>obmedzená</b>: úsek sa prekryje a napíše sa nové iným písmom (DejaVu Sans). Nejde o plnohodnotný editor ako v Acrobate.</p>
                 <p>Predvolene ostáva pôvodný text pod prekrytím. Na odstránenie z dokumentu zvoľte natrvalo.</p>
               </>
@@ -1282,7 +1321,20 @@ export default function App() {
             {mode === 'ocr' && (
               <>
                 <h4>OCR</h4>
-                <p>Rozpoznanie prebieha na vašom počítači. Podporené jazyky: slovenčina, čeština a angličtina.</p>
+                {ocrDone !== null && (
+                  <div className="ocrdone">
+                    <p><b>Text je rozpoznaný ({ocrDone} slov).</b> Strana vyzerá rovnako, pretože text je pridaný ako neviditeľná vrstva pod obrázkom. Teraz môžete:</p>
+                    <ul>
+                      <li>hľadať a kopírovať text,</li>
+                      <li>prepísať text v záložke <b>Upraviť text</b> (kliknutím na riadok),</li>
+                      <li>uložiť text ako <b>Word</b> alebo <b>.txt</b> a upravovať ho voľne,</li>
+                      <li>uložiť PDF s textom tlačidlom <b>Uložiť</b>.</li>
+                    </ul>
+                    <button className="btn pri" disabled={!!busy} onClick={() => chooseMode('edit')}>Upraviť text</button>{' '}
+                    <button className="btn" disabled={!!busy} onClick={() => void doExportText('docx')}>Uložiť ako Word…</button>
+                  </div>
+                )}
+                <p>Z naskenovaných strán urobí vyhľadávateľný a kopírovateľný text. Rozpoznanie prebieha na vašom počítači. Podporené jazyky: slovenčina, čeština a angličtina.</p>
                 <p>Presnosť závisí od kvality skenu. Odporúča sa aspoň 200 DPI a rovné strany.</p>
               </>
             )}
@@ -1352,6 +1404,7 @@ export default function App() {
       {dlg?.k === 'sigs' && <SigListDialog list={dlg.list} onClose={() => setDlg(null)} />}
       {dlg?.k === 'protect' && <ProtectDialog current={s?.protect} onClose={() => setDlg(null)} onApply={applyProtect} />}
       {dlg?.k === 'export' && <ExportImagesDialog total={pages} current={page} onClose={() => setDlg(null)} onExport={doExport} />}
+      {dlg?.k === 'saveas' && <SaveAsDialog onClose={() => setDlg(null)} onSave={doSaveAs} />}
       {dlg?.k === 'ocr' && <OcrDialog total={pages} current={page} langs={OCR_LANGS} onClose={() => setDlg(null)} onRun={doOcr} />}
       {dlg?.k === 'replace' && <ReplaceDialog current={page} onClose={() => setDlg(null)} onRun={doReplace} />}
       {dlg?.k === 'findmarks' && <FindMarksDialog onClose={() => setDlg(null)} onFind={doFindMarks} />}

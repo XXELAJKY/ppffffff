@@ -155,3 +155,21 @@ export function ReplaceDialog(props: { current: number; onClose: () => void; onR
     </Modal>
   );
 }
+
+/* ---------- uloženie v inom formáte ---------- */
+export type SaveFormat = 'pdf' | 'docx' | 'txt';
+export function SaveAsDialog(props: { onClose: () => void; onSave: (f: SaveFormat) => void }) {
+  const [f, setF] = useState<SaveFormat>('pdf');
+  return (
+    <Modal
+      title="Uložiť ako"
+      onClose={props.onClose}
+      footer={<><button className="btn" onClick={props.onClose}>Zrušiť</button><button className="btn pri" onClick={() => props.onSave(f)}>Uložiť…</button></>}
+    >
+      <label className="rad"><input type="radio" name="sfmt" checked={f === 'pdf'} onChange={() => setF('pdf')} /> <b>PDF</b> (.pdf), celý dokument so všetkými úpravami</label>
+      <label className="rad"><input type="radio" name="sfmt" checked={f === 'docx'} onChange={() => setF('docx')} /> <b>Word</b> (.docx), iba text, ďalej voľne upraviteľný vo Worde alebo Pages</label>
+      <label className="rad"><input type="radio" name="sfmt" checked={f === 'txt'} onChange={() => setF('txt')} /> <b>Text</b> (.txt), iba čistý text</label>
+      <p className="muted">Word a text obsahujú len text dokumentu po odsekoch, bez obrázkov, tabuliek a pôvodného rozloženia. Pri naskenovanom dokumente najprv spustite OCR.</p>
+    </Modal>
+  );
+}
