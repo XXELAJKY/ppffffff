@@ -1,5 +1,8 @@
 node_modules
 dist
 public/pdfjs
+public/qpdf
+public/ocr
+public/fonts
 src-tauri/target
 src-tauri/gen

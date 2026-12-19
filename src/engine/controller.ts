@@ -45,11 +45,18 @@ export class PdfController {
     this.linkService.setViewer(this.viewer);
   }
 
-  async load(data: Uint8Array, askPassword: PasswordAsker): Promise<PDFDocumentProxy> {
+  /** Otvorí dokument. Vráti ho aj s heslom, ktorým sa otvoril (ak bol chránený). */
+  async load(
+    data: Uint8Array,
+    askPassword: PasswordAsker,
+    knownPassword?: string,
+  ): Promise<{ doc: PDFDocumentProxy; password?: string }> {
     await this.close();
     this.size = data.byteLength;
+    let usedPassword: string | undefined;
+    let triedKnown = false;
     const task = pdfjs.getDocument({
-      data,
+      data: data.slice(),
       cMapUrl: assets('cmaps/'),
       cMapPacked: true,
       standardFontDataUrl: assets('standard_fonts/'),
@@ -58,7 +65,14 @@ export class PdfController {
     });
     task.onPassword = async (update: (pw: string) => void, reason: number) => {
       // reason: 1 = potrebné heslo, 2 = nesprávne heslo
+      if (knownPassword !== undefined && !triedKnown) {
+        triedKnown = true;
+        usedPassword = knownPassword;
+        update(knownPassword);
+        return;
+      }
       const pw = await askPassword(reason === 2);
+      usedPassword = pw ?? undefined;
       if (pw === null) {
         task.destroy();
         return;
@@ -76,7 +90,7 @@ export class PdfController {
     this.doc = doc;
     this.viewer.setDocument(doc);
     this.linkService.setDocument(doc, null);
-    return doc;
+    return { doc, password: usedPassword };
   }
 
   async close() {
@@ -123,6 +137,9 @@ export class PdfController {
   }
   rotate() {
     this.viewer.pagesRotation = (this.viewer.pagesRotation + 90) % 360;
+  }
+  pageView(n: number) {
+    return this.viewer.getPageView(n - 1);
   }
   goTo(page: number) {
     if (this.doc) this.viewer.currentPageNumber = Math.max(1, Math.min(this.doc.numPages, page));

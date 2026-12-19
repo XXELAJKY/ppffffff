@@ -88,3 +88,11 @@ FIX=/tmp/t python3 tests/e2e.py
 ## Verzie
 
 Každá verzia je označená značkou (`v0.1.0` = etapa 0) a zodpovedá jednému commitu na vetve `main`.
+
+
+## Verzia 0.2.0 – etapa 1: strany a anotácie
+
+- **Strany:** otočiť, zmazať, vložiť prázdnu, zmeniť poradie ťahaním, extrahovať, rozdeliť (po N stranách, podľa rozsahov, podľa záložiek), zlúčiť (s výberom strán z každého súboru).
+- **Anotácie:** zvýraznenie, podčiarknutie, prečiarknutie, kreslenie, poznámka, textové pole (s diakritikou). Zoznam v paneli Komentáre, úprava a mazanie.
+- **Späť / Znova** (Ctrl+Z, Ctrl+Y), **Uložiť / Uložiť ako** (Ctrl+S), ochrana pred stratou neuložených zmien, zachovanie hesla pri uložení.
+- Testy: `python3 tests/e2e_v02.py` (potrebuje `vite preview` na porte 4173, playwright, pypdf, poppler).
