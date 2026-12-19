@@ -16,7 +16,7 @@ export function AboutDialog(props: { onClose: () => void; onLicenses?: () => voi
       <div className="about">
         <div className="ab-head">
           <div className="ab-logo">Via.<span>Imagia</span></div>
-          <div className="ab-name">PDF ProViewer</div>
+          <div className="ab-name">PDF Editor</div>
           <div className="ab-ver">Verzia {APP_VERSION}</div>
         </div>
         <p className="ab-desc">Prehliadač a editor PDF pre Windows a macOS. Všetko sa spracúva lokálne na vašom počítači, dokumenty nikam neodchádzajú.</p>
