@@ -14,8 +14,8 @@ import { embedUnicodeFont } from './fonts';
 export type RGB = [number, number, number];
 
 export type NewAnnot =
-  | { type: 'highlight' | 'underline' | 'strike'; page: number; quads: number[][]; color: RGB; author: string }
-  | { type: 'ink'; page: number; strokes: number[][]; color: RGB; width: number; author: string }
+  | { type: 'highlight' | 'underline' | 'strike'; page: number; quads: number[][]; color: RGB; author: string; text?: string }
+  | { type: 'ink'; page: number; strokes: number[][]; color: RGB; width: number; author: string; text?: string }
   | { type: 'note'; page: number; x: number; y: number; text: string; color: RGB; author: string }
   | { type: 'freetext'; page: number; rect: [number, number, number, number]; text: string; size: number; color: RGB; author: string };
 
@@ -73,6 +73,7 @@ function base(doc: PDFDocument, a: NewAnnot, subtype: string, rect: number[], ap
     M: PDFHexString.fromText(pdfDate()),
     CreationDate: PDFHexString.fromText(pdfDate()),
     AP: { N: ap },
+    ...('text' in a && a.text && a.type !== 'note' && a.type !== 'freetext' ? { Contents: PDFHexString.fromText(a.text) } : {}),
     ...extra,
   } as never) as unknown as PDFDict;
 }

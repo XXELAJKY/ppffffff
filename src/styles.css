@@ -142,3 +142,20 @@ button{cursor:pointer}
 .cmptxt{font-size:12px;max-height:120px;overflow:auto;margin-top:8px}
 .modal:has(.cmp){width:min(920px,94vw)}
 .busyov{flex-direction:column;gap:12px}
+
+.scroll.editing .page{cursor:text}
+.txhover{position:absolute;outline:2px solid var(--acc);background:rgba(40,160,200,.12);z-index:6;pointer-events:none}
+.txedit{position:absolute;z-index:9;background:var(--panel);border:2px solid var(--acc);border-radius:4px;padding:2px;box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.txedit input{font-family:sans-serif;color:var(--text);background:var(--bg);border:0;outline:0;padding:0 6px;width:100%;box-sizing:border-box}
+.txedit span{font-size:11px;color:var(--muted);padding:1px 6px}
+.rad.inl{display:inline-flex;align-items:center;gap:6px;margin:0 8px}
+
+.modal:has(.sigcv){width:min(620px,94vw)}
+.sighd{margin:8px 0 6px;font-size:13px}
+.sigsaved{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.sigitem{position:relative;border:1px solid var(--line);border-radius:8px;background:#fff}
+.sigpick{display:block;padding:4px 8px;border:0;background:transparent;cursor:pointer}
+.sigpick img{display:block;height:44px;max-width:150px;object-fit:contain}
+.sigdel{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:12px;line-height:14px;cursor:pointer;padding:0}
+.sigopts{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.sigtip{margin:6px 0}

@@ -11,7 +11,7 @@ import { OCR_LANGS, ocrPdf } from './ops/ocr';
 import { findMarks, redact, type Mark } from './ops/redact';
 import { parseRanges } from './ops/ranges';
 import { CompareDialog, FindMarksDialog, OcrDialog, RedactApplyDialog, ReplaceDialog, type OcrParams, type RedactParams, type ReplaceParams } from './components/Dialogs3';
-import { applyReplace, planReplace } from './ops/textedit';
+import { applyReplace, planReplace, textItemAt, type ReplaceItem } from './ops/textedit';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { addField, clearForm, flattenForm } from './ops/forms';
 import { placeImage, signPdf, verifySignatures, type SigStatus } from './ops/sign';
@@ -119,6 +119,7 @@ export default function App() {
   const [find, setFind] = useState<{ cur: number; total: number; notFound: boolean }>({ cur: 0, total: 0, notFound: false });
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [darkPages, setDarkPages] = useState(false);
+  const [editPerm, setEditPerm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -139,8 +140,9 @@ export default function App() {
   const annots = useAnnotations(mode === 'comment' ? doc : null, rev);
 
   /* ------- pomocné: ref-y pre nástroje ------- */
-  const live = useRef({ tool, color, inkWidth, author });
-  live.current = { tool, color, inkWidth, author };
+  const [askComment, setAskComment] = useState(false);
+  const live = useRef({ tool, color, inkWidth, author, askComment });
+  live.current = { tool, color, inkWidth, author, askComment };
 
   const setAuthor = (a: string) => {
     setAuthorState(a);
@@ -211,6 +213,7 @@ export default function App() {
       inkWidth: () => live.current.inkWidth,
       author: () => live.current.author,
       askText: (kind) => askTextRef.current(kind),
+      askComment: () => live.current.askComment,
       emit: (list, label) => emitRef.current(list, label),
       place: (kind, pg, rect) => placeRef.current(kind, pg, rect),
     };
@@ -493,7 +496,7 @@ export default function App() {
   const delAnnot = async (a: AnnotInfo) => { await apply('Zmazanie anotácie', (b) => removeAnnotation(b, a.obj)); };
   const editAnnot = async (a: AnnotInfo) => {
     const r = await askText('note', a.text);
-    if (r?.text.trim()) await apply('Úprava poznámky', (b) => setAnnotationText(b, a.obj, r.text));
+    if (r?.text.trim()) await apply('Komentár', (b) => setAnnotationText(b, a.obj, r.text));
   };
 
   /* ------- formuláre, podpisy, ochrana, export ------- */
@@ -834,6 +837,101 @@ export default function App() {
   }, [marks, doc, rev]);
   useEffect(() => { setMarks([]); }, [fileKey]);
 
+  /* ------- úprava textu kliknutím ------- */
+  const editPermRef = useRef(editPerm);
+  editPermRef.current = editPerm;
+  const runInlineEdit = useRef<(it: ReplaceItem) => void>(() => {});
+  runInlineEdit.current = (it) => {
+    void runCancellable('Úprava textu', async () => {
+      await apply('Úprava textu', async (bytes) => {
+        const res = await applyReplace(ctl.current!.doc!, bytes, [it], editPermRef.current, 200, (dn, t) => setBusy(`Upravujem text: strana ${dn} / ${t}`));
+        if (res.overflow) setInfo('Pozor: nový text je dlhší než pôvodný a môže zasahovať do okolia.');
+        return res.bytes;
+      });
+    });
+  };
+  useEffect(() => {
+    const c = ctl.current;
+    if (!c || !doc || mode !== 'edit') return;
+    const root = c.viewer.container as HTMLElement;
+    let box: HTMLDivElement | null = null;
+    let hover: HTMLDivElement | null = null;
+    let seq = 0;
+    const locate = (ev: MouseEvent) => {
+      const pg = (ev.target as HTMLElement).closest?.('.page') as HTMLElement | null;
+      if (!pg) return null;
+      const n = Number(pg.dataset.pageNumber);
+      const pv = c.pageView(n);
+      if (!pv?.viewport) return null;
+      const r = pg.getBoundingClientRect();
+      const [px, py] = pv.viewport.convertToPdfPoint(ev.clientX - r.left, ev.clientY - r.top);
+      return { n, pv, px, py };
+    };
+    const rectPx = (pv: NonNullable<ReturnType<typeof locate>>['pv'], it: ReplaceItem) => {
+      const [x1, y1] = pv.viewport.convertToViewportPoint(it.rect[0], it.rect[1]);
+      const [x2, y2] = pv.viewport.convertToViewportPoint(it.rect[2], it.rect[3]);
+      return { l: Math.min(x1, x2), t: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
+    };
+    const closeEditor = () => { box?.remove(); box = null; };
+    const onMove = async (ev: MouseEvent) => {
+      if (box) return;
+      const my = ++seq;
+      const at = locate(ev);
+      const it = at ? await textItemAt(c.doc!, at.n, at.px, at.py) : null;
+      if (my !== seq) return;
+      hover?.remove(); hover = null;
+      if (!at || !it) return;
+      const q = rectPx(at.pv, it);
+      hover = document.createElement('div');
+      hover.className = 'txhover';
+      Object.assign(hover.style, { left: q.l + 'px', top: q.t + 'px', width: q.w + 'px', height: q.h + 'px' });
+      at.pv.div.appendChild(hover);
+    };
+    const onClick = async (ev: MouseEvent) => {
+      if ((ev.target as HTMLElement).closest('.txedit')) return;
+      closeEditor();
+      const at = locate(ev);
+      if (!at) return;
+      const it = await textItemAt(c.doc!, at.n, at.px, at.py);
+      if (!it) return;
+      hover?.remove(); hover = null;
+      const q = rectPx(at.pv, it);
+      const scale = at.pv.viewport.scale;
+      box = document.createElement('div');
+      box.className = 'txedit';
+      const inp = document.createElement('input');
+      inp.value = it.label ?? '';
+      inp.setAttribute('aria-label', 'Upraviť text');
+      Object.assign(box.style, { left: q.l - 3 + 'px', top: q.t - 3 + 'px', minWidth: Math.max(q.w + 24, 140) + 'px' });
+      inp.style.fontSize = Math.max(12, (it.size ?? 10) * scale) + 'px';
+      inp.style.height = Math.max(q.h + 6, 26) + 'px';
+      const hintEl = document.createElement('span');
+      hintEl.textContent = 'Enter potvrdí, Esc zruší';
+      box.append(inp, hintEl);
+      at.pv.div.appendChild(box);
+      inp.focus();
+      inp.select();
+      inp.addEventListener('keydown', (k) => {
+        k.stopPropagation();
+        if (k.key === 'Escape') closeEditor();
+        else if (k.key === 'Enter') {
+          const v = inp.value;
+          closeEditor();
+          if (v !== it.label) runInlineEdit.current({ ...it, newText: v });
+        }
+      });
+    };
+    root.addEventListener('mousemove', onMove);
+    root.addEventListener('click', onClick);
+    return () => {
+      root.removeEventListener('mousemove', onMove);
+      root.removeEventListener('click', onClick);
+      closeEditor();
+      hover?.remove();
+      root.querySelectorAll('.txhover,.txedit').forEach((e) => e.remove());
+    };
+  }, [mode, doc, rev]);
+
   /* ------- klávesové skratky ------- */
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -915,10 +1013,10 @@ export default function App() {
     <button className={'btn' + (tool === t ? ' on' : '')} aria-pressed={tool === t} onClick={() => chooseTool(t)}>{label}</button>
   );
   const hint: Record<Tool, string> = {
-    select: 'Vyberte nástroj.', hl: 'Označte text myšou.', ul: 'Označte text myšou.', st: 'Označte text myšou.',
+    select: 'Vyberte nástroj.', hl: 'Označte text myšou. Komentár: zapnite voľbu vpravo alebo ho pridajte v paneli.', ul: 'Označte text myšou.', st: 'Označte text myšou.',
     redact: 'Ťahajte obdĺžnik cez obsah, ktorý sa má zakryť.',
     ftext: 'Ťahajte obdĺžnik pre textové pole formulára.', fcheck: 'Kliknite na miesto zaškrtávacieho poľa.', place: 'Kliknite alebo ťahajte obdĺžnik na umiestnenie.',
-    ink: 'Ťahajte myšou po strane.', note: 'Kliknite na miesto poznámky.', freetext: 'Ťahajte obdĺžnik pre textové pole.',
+    ink: 'Ťahajte myšou po strane.', note: 'Kliknite na miesto, kam patrí komentár.', freetext: 'Ťahajte obdĺžnik pre textové pole.',
   };
 
   return (
@@ -972,13 +1070,16 @@ export default function App() {
         {mode === 'comment' && (
           <>
             {toolBtn('select', 'Výber')}{toolBtn('hl', 'Zvýrazniť')}{toolBtn('ul', 'Podčiarknuť')}{toolBtn('st', 'Prečiarknuť')}
-            {toolBtn('ink', 'Kresliť')}{toolBtn('note', 'Poznámka')}{toolBtn('freetext', 'Textové pole')}
+            {toolBtn('ink', 'Kresliť')}{toolBtn('note', 'Poznámka (komentár)')}{toolBtn('freetext', 'Textové pole')}
             <span className="sep" />
             <span className="swatches" role="group" aria-label="Farba">
               {PALETTE.map(([n, c]) => (
                 <button key={n} className={'sw' + (color.join() === c.join() ? ' on' : '')} style={{ background: rgbCss(c) }} aria-label={n} aria-pressed={color.join() === c.join()} onClick={() => setColor(c)} />
               ))}
             </span>
+            {(tool === 'hl' || tool === 'ul' || tool === 'st') && (
+              <label className="rad inl"><input type="checkbox" checked={askComment} onChange={(e) => setAskComment(e.target.checked)} /> Pridať komentár k označeniu</label>
+            )}
             {tool === 'ink' && (
               <label>Hrúbka <select value={inkWidth} onChange={(e) => setInkWidth(+e.target.value)}>{[1, 2, 4, 6].map((w) => <option key={w} value={w}>{w} pt</option>)}</select></label>
             )}
@@ -1044,8 +1145,10 @@ export default function App() {
         )}
         {mode === 'edit' && (
           <>
-            <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'replace' })}>Nájsť a nahradiť text…</button>
-            <span className="hint">Pridať nový text: režim Komentáre, nástroj Textové pole.</span>
+            <span className="hint"><b>Kliknite na text v dokumente</b> a prepíšte ho. Enter potvrdí, Esc zruší.</span>
+            <label className="rad inl"><input type="checkbox" checked={editPerm} onChange={(e) => setEditPerm(e.target.checked)} /> Pôvodný text natrvalo odstrániť</label>
+            <span className="sep" />
+            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'replace' })}>Nájsť a nahradiť všade…</button>
           </>
         )}
         {mode === 'ocr' && (
@@ -1112,7 +1215,7 @@ export default function App() {
         )}
         <div className="stage">
           <div
-            className={`scroll tool-${tool}`}
+            className={`scroll tool-${tool}${mode === "edit" ? " editing" : ""}`}
             ref={scrollRef}
             tabIndex={0}
             aria-label="Zobrazenie dokumentu"
@@ -1171,7 +1274,8 @@ export default function App() {
             {mode === 'edit' && (
               <>
                 <h4>Úprava textu</h4>
-                <p>Úprava je <b>obmedzená</b>: slovo sa prekryje a napíše sa nové iným písmom (DejaVu Sans). Nejde o plnohodnotný editor ako v Acrobate.</p>
+                <p>Kliknite na text na strane a prepíšte ho. Text sa upravuje po celých úsekoch (riadkoch).</p>
+                <p>Úprava je <b>obmedzená</b>: úsek sa prekryje a napíše sa nové iným písmom (DejaVu Sans). Nejde o plnohodnotný editor ako v Acrobate.</p>
                 <p>Predvolene ostáva pôvodný text pod prekrytím. Na odstránenie z dokumentu zvoľte natrvalo.</p>
               </>
             )}

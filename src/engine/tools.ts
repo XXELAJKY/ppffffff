@@ -10,6 +10,8 @@ export interface ToolHost {
   author(): string;
   /** Vyžiada text od používateľa (null = zrušené). */
   askText(kind: 'note' | 'freetext'): Promise<{ text: string; size: number } | null>;
+  /** Pýtať komentár hneď po označení textu? */
+  askComment(): boolean;
   emit(list: NewAnnot[], label: string): void;
   /** Umiestnenie poľa formulára alebo podpisu: obdĺžnik v súradniciach PDF. */
   place(kind: 'ftext' | 'fcheck' | 'place' | 'redact', page: number, rect: [number, number, number, number]): void;
@@ -29,7 +31,7 @@ export class ToolLayer {
 
   constructor(private ctl: PdfController, private host: ToolHost) {
     const c = ctl.viewer.container;
-    const up = () => setTimeout(() => this.markup(), 0);
+    const up = () => setTimeout(() => void this.markup(), 0);
     c.addEventListener('mouseup', up);
     c.addEventListener('pointerdown', this.down);
     window.addEventListener('pointermove', this.move);
@@ -64,7 +66,7 @@ export class ToolLayer {
   }
 
   /** Označenie textu -> zvýraznenie, podčiarknutie, prečiarknutie. */
-  private markup() {
+  private async markup() {
     const t = this.host.tool();
     if (t !== 'hl' && t !== 'ul' && t !== 'st') return;
     const sel = window.getSelection();
@@ -99,6 +101,10 @@ export class ToolLayer {
       author: this.host.author(),
     }));
     sel.removeAllRanges();
+    if (this.host.askComment()) {
+      const r = await this.host.askText('note');
+      if (r?.text.trim()) for (const o of out) (o as { text?: string }).text = r.text;
+    }
     this.host.emit(out, t === 'hl' ? 'Zvýraznenie' : t === 'ul' ? 'Podčiarknutie' : 'Prečiarknutie');
   }
 

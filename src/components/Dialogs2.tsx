@@ -5,91 +5,152 @@ import { p12Info, type CertInfo, type SigStatus } from '../ops/sign';
 import type { Protect } from '../session';
 import { parseRanges } from '../ops/ranges';
 
-/* ---------- nakreslenie podpisu ---------- */
+/* ---------- nakreslenie podpisu (ako v Náhľade na macOS) ---------- */
+const SIG_KEY = 'via-imagia-signatures';
+interface SavedSig { id: string; url: string }
+function loadSigs(): SavedSig[] {
+  try { const v = JSON.parse(localStorage.getItem(SIG_KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function storeSigs(list: SavedSig[]) {
+  try { localStorage.setItem(SIG_KEY, JSON.stringify(list.slice(0, 12))); } catch { /* úložisko nemusí byť dostupné */ }
+}
+const INKS: [string, string][] = [['Čierna', '#111111'], ['Modré pero', '#1c3fb8'], ['Tmavomodrá', '#0b2a6b']];
+const CW = 1200, CH = 440;
+
 export function SignDrawDialog(props: { onClose: () => void; onDone: (png: Uint8Array) => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
-  const [color, setColor] = useState('#0b2a6b');
+  const [color, setColor] = useState(INKS[1][1]);
+  const [thick, setThick] = useState(3);
   const [has, setHas] = useState(false);
-  const drawing = useRef(false);
-  const last = useRef<[number, number]>([0, 0]);
+  const [save, setSave] = useState(true);
+  const [saved, setSaved] = useState<SavedSig[]>(loadSigs);
+  const st = useRef<null | { last: [number, number]; mid: [number, number]; w: number; t: number }>(null);
   const pos = (e: React.PointerEvent): [number, number] => {
     const r = cv.current!.getBoundingClientRect();
-    return [((e.clientX - r.left) / r.width) * cv.current!.width, ((e.clientY - r.top) / r.height) * cv.current!.height];
+    return [((e.clientX - r.left) / r.width) * CW, ((e.clientY - r.top) / r.height) * CH];
   };
+  const base = () => thick * 2.2;
   const down = (e: React.PointerEvent) => {
-    drawing.current = true;
-    last.current = pos(e);
+    const p = pos(e);
+    st.current = { last: p, mid: p, w: base(), t: performance.now() };
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     const ctx = cv.current!.getContext('2d')!;
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(last.current[0], last.current[1], 2, 0, 7);
+    ctx.arc(p[0], p[1], base() / 2, 0, 7);
     ctx.fill();
     setHas(true);
   };
+  /* Imitácia pera: čiara je plynulá a hrúbka sa mení podľa rýchlosti (pomalšie = hrubšie), pri pere podľa tlaku. */
   const move = (e: React.PointerEvent) => {
-    if (!drawing.current) return;
+    const s = st.current;
+    if (!s) return;
     const ctx = cv.current!.getContext('2d')!;
     const p = pos(e);
+    const now = performance.now();
+    const dist = Math.hypot(p[0] - s.last[0], p[1] - s.last[1]);
+    if (dist < 1.2) return;
+    const speed = dist / Math.max(1, now - s.t);
+    let target = base() * Math.max(0.45, Math.min(1.25, 1.3 - speed * 0.55));
+    if (e.pointerType === 'pen' && e.pressure > 0) target = base() * (0.5 + e.pressure);
+    const w = s.w * 0.75 + target * 0.25;
+    const mid: [number, number] = [(s.last[0] + p[0]) / 2, (s.last[1] + p[1]) / 2];
     ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = w;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(...last.current);
-    ctx.lineTo(...p);
+    ctx.moveTo(...s.mid);
+    ctx.quadraticCurveTo(s.last[0], s.last[1], mid[0], mid[1]);
     ctx.stroke();
-    last.current = p;
+    st.current = { last: p, mid, w, t: now };
   };
   const clear = () => {
-    cv.current!.getContext('2d')!.clearRect(0, 0, 600, 220);
+    cv.current!.getContext('2d')!.clearRect(0, 0, CW, CH);
     setHas(false);
   };
-  const done = () => {
-    // orezanie na obsah
+  const crop = (): HTMLCanvasElement => {
     const src = cv.current!;
-    const ctx = src.getContext('2d')!;
-    const d = ctx.getImageData(0, 0, src.width, src.height).data;
+    const d = src.getContext('2d')!.getImageData(0, 0, src.width, src.height).data;
     let x1 = src.width, y1 = src.height, x2 = 0, y2 = 0;
     for (let y = 0; y < src.height; y++)
       for (let x = 0; x < src.width; x++)
         if (d[(y * src.width + x) * 4 + 3] > 0) {
           x1 = Math.min(x1, x); x2 = Math.max(x2, x); y1 = Math.min(y1, y); y2 = Math.max(y2, y);
         }
-    const pad = 6;
+    const pad = 8;
     x1 = Math.max(0, x1 - pad); y1 = Math.max(0, y1 - pad); x2 = Math.min(src.width, x2 + pad); y2 = Math.min(src.height, y2 + pad);
     const out = document.createElement('canvas');
     out.width = x2 - x1;
     out.height = y2 - y1;
     out.getContext('2d')!.drawImage(src, x1, y1, out.width, out.height, 0, 0, out.width, out.height);
+    return out;
+  };
+  const done = () => {
+    const out = crop();
+    if (save) {
+      const list = [{ id: String(Date.now()), url: out.toDataURL('image/png') }, ...saved];
+      storeSigs(list);
+    }
     out.toBlob(async (b) => b && props.onDone(new Uint8Array(await b.arrayBuffer())), 'image/png');
+  };
+  const useSaved = async (g: SavedSig) => {
+    const b = await (await fetch(g.url)).blob();
+    props.onDone(new Uint8Array(await b.arrayBuffer()));
+  };
+  const delSaved = (id: string) => {
+    const list = saved.filter((g) => g.id !== id);
+    setSaved(list);
+    storeSigs(list);
   };
   return (
     <Modal
-      title="Nakresliť podpis"
+      title="Podpis"
       onClose={props.onClose}
       footer={
         <>
+          <button className="btn" onClick={clear} disabled={!has}>Vyčistiť</button>
+          <span style={{ flex: 1 }} />
           <button className="btn" onClick={props.onClose}>Zrušiť</button>
-          <button className="btn" onClick={clear}>Vymazať</button>
           <button className="btn pri" disabled={!has} onClick={done}>Použiť podpis</button>
         </>
       }
     >
-      <p>Podpíšte sa myšou, perom alebo prstom do rámčeka. Potom ho umiestnite na stranu.</p>
+      {saved.length > 0 && (
+        <>
+          <h4 className="sighd">Uložené podpisy</h4>
+          <div className="sigsaved">
+            {saved.map((g) => (
+              <div key={g.id} className="sigitem">
+                <button className="sigpick" title="Použiť tento podpis" onClick={() => void useSaved(g)}><img src={g.url} alt="Uložený podpis" /></button>
+                <button className="sigdel" aria-label="Odstrániť uložený podpis" title="Odstrániť" onClick={() => delSaved(g.id)}>×</button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <h4 className="sighd">Nový podpis</h4>
       <canvas
         ref={cv}
-        width={600}
-        height={220}
+        width={CW}
+        height={CH}
         className="sigcv"
         aria-label="Plocha na podpis"
         onPointerDown={down}
         onPointerMove={move}
-        onPointerUp={() => (drawing.current = false)}
+        onPointerUp={() => (st.current = null)}
+        onPointerCancel={() => (st.current = null)}
       />
-      <label className="fld small">
-        Farba <input type="color" value={color} onChange={(e) => setColor(e.target.value)} />
-      </label>
+      <p className="muted sigtip">Podpíšte sa myšou, trackpadom, perom alebo prstom.</p>
+      <div className="sigopts">
+        <span className="swatches" role="group" aria-label="Farba atramentu">
+          {INKS.map(([n, c]) => (
+            <button key={n} className={'sw' + (color === c ? ' on' : '')} style={{ background: c }} title={n} aria-label={n} aria-pressed={color === c} onClick={() => setColor(c)} />
+          ))}
+        </span>
+        <label>Hrúbka <select value={thick} onChange={(e) => setThick(+e.target.value)}>{[[2, 'Tenká'], [3, 'Stredná'], [5, 'Hrubá']].map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
+        <label className="rad inl"><input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} /> Uložiť na budúce</label>
+      </div>
     </Modal>
   );
 }

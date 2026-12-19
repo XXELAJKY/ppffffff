@@ -2,7 +2,7 @@
 
 Ľahká desktopová náhrada Adobe Acrobat Pro pre Windows a macOS. Všetko beží lokálne, žiadne dáta neopúšťajú počítač a program nepotrebuje internet ani účet.
 
-Verzia **0.5.0**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a validácia PDF/A.
+Verzia **0.5.1**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a validácia PDF/A.
 
 ## Čo program vie
 
@@ -10,11 +10,11 @@ Verzia **0.5.0**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a valid�
 |---|---|
 | Prehliadanie | otvorenie (tlačidlo, Ctrl/⌘+O, pretiahnutie, dvojklik), priblíženie, hľadanie, miniatúry, záložky, otočenie zobrazenia, tlač, vlastnosti, tmavý režim, dokumenty s heslom |
 | Strany | otočiť, zmazať, vložiť prázdnu, zmeniť poradie ťahaním, extrahovať, rozdeliť (po N stranách, rozsahy, záložky), zlúčiť s výberom strán |
-| Komentáre | zvýraznenie, podčiarknutie, prečiarknutie, kreslenie, poznámka, textové pole; zoznam, úprava a mazanie |
+| Komentáre | zvýraznenie, podčiarknutie, prečiarknutie (voliteľne s komentárom), kreslenie, poznámka, textové pole; zoznam, pridanie/úprava komentárov a mazanie |
 | Formuláre | vyplnenie textových polí, zaškrtávacích políčok a zoznamov, pridanie vlastných polí, vymazanie, zploštenie |
-| Podpis | nakreslený alebo obrázkový podpis, digitálny podpis certifikátom `.p12` / `.pfx` (viditeľný aj neviditeľný), overenie podpisov |
+| Podpis | nakreslený podpis (čierny alebo modré pero, uložené podpisy ako v Náhľade na macOS) alebo obrázkový podpis, digitálny podpis certifikátom `.p12` / `.pfx` (viditeľný aj neviditeľný), overenie podpisov |
 | Ochrana | heslo na otvorenie (AES-256), heslo vlastníka, obmedzenia tlače, kopírovania a úprav, odstránenie ochrany |
-| Upraviť text | nájsť a nahradiť text (obmedzená úprava, pozri nižšie) |
+| Upraviť text | klik na text a prepísanie, aj po OCR; nájsť a nahradiť všade (obmedzená úprava, pozri nižšie) |
 | Redakcia | trvalé zakrytie označených oblastí alebo nájdeného textu |
 | OCR | rozpoznanie textu v skenoch (slovenčina, čeština, angličtina), offline |
 | Nástroje | porovnanie dvoch PDF, zmenšenie veľkosti, odstránenie metadát, export strán do PNG/JPG |
