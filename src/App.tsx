@@ -32,6 +32,7 @@ void _g;
 
 type Side = 'th' | 'bm' | null;
 type Theme = 'light' | 'dark';
+type Ui = 'via' | 'm365';
 type Mode = 'view' | 'comment' | 'pages' | 'forms' | 'sign' | 'protect' | 'redact' | 'ocr' | 'tools' | 'edit';
 
 const ZOOMS: [string, string][] = [
@@ -74,6 +75,10 @@ function friendly(e: unknown): string {
   if (n === 'MissingPDFException') return 'Súbor sa nenašiel.';
   if (e instanceof Error && /is encrypted/i.test(e.message)) return 'Dokument je chránený (šifrovaný) a nepodarilo sa ho pripraviť na úpravy. Skúste ho zavrieť a otvoriť znova; ak má heslo, zadajte ho pri otvorení.';
   return e instanceof Error ? e.message : String(e);
+}
+
+function initialUi(): Ui {
+  try { return localStorage.getItem('via-ui') === 'm365' ? 'm365' : 'via'; } catch { return 'via'; }
 }
 
 function initialTheme(): Theme {
@@ -122,6 +127,7 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [find, setFind] = useState<{ cur: number; total: number; notFound: boolean }>({ cur: 0, total: 0, notFound: false });
   const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [ui, setUi] = useState<Ui>(initialUi);
   const [darkPages, setDarkPages] = useState(false);
   const [editPerm, setEditPerm] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -159,6 +165,11 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem('via-theme', theme); } catch { /* ignoruj */ }
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.ui = ui;
+    try { localStorage.setItem('via-ui', ui); } catch { /* ignoruj */ }
+  }, [ui]);
 
   /* ------- požiadavky na dialógy (promise) ------- */
   const ask = useCallback(
@@ -1069,6 +1080,9 @@ export default function App() {
       <Icon name={icon} />
     </button>
   );
+  const grp = (label: string, children: React.ReactNode) => (
+    <div className="grp" role="group" aria-label={label}><div className="gi">{children}</div><div className="gl" aria-hidden="true">{label}</div></div>
+  );
   const note = (text: React.ReactNode) => (
     <div className="note"><Icon name="info" size={17} /><span>{text}</span></div>
   );
@@ -1119,6 +1133,7 @@ export default function App() {
         {iconBtn('Tlačiť', 'print', doPrint, { disabled: !doc, title: 'Tlačiť (Ctrl+P)', cls: 'hi' })}
         {iconBtn('Vlastnosti', 'props', () => setDlg({ k: 'props' }), { disabled: !doc, title: 'Vlastnosti dokumentu', cls: 'hi' })}
         {iconBtn(theme === 'dark' ? 'Svetlé rozhranie' : 'Tmavé rozhranie', theme === 'dark' ? 'sun' : 'moon', () => setTheme(theme === 'dark' ? 'light' : 'dark'), { cls: 'hi' })}
+        {iconBtn(ui === 'm365' ? 'Vzhľad Via' : 'Vzhľad Microsoft 365', 'layout', () => setUi(ui === 'm365' ? 'via' : 'm365'), { cls: 'hi', title: ui === 'm365' ? 'Prepnúť na vzhľad Via' : 'Prepnúť na vzhľad v štýle Microsoft 365 (pás nástrojov)' })}
         {iconBtn('O programe', 'info', () => setDlg({ k: 'about' }), { cls: 'hi' })}
       </header>
 
@@ -1133,110 +1148,154 @@ export default function App() {
         ))}
       </nav>
 
-      {doc && mode !== 'view' && (
-      <div className="ctx">
+      {doc && (mode !== 'view' || ui === 'm365') && (
+      <div className="ctx" role="toolbar" aria-label="Nástroje režimu">
+        {mode === 'view' && (
+          <>
+            {grp('Dokument', <>
+              <button className="btn" disabled={!!busy} onClick={doPrint}><Icon name="print" size={17} />Tlačiť dokument</button>
+              <button className="btn" onClick={() => setDlg({ k: 'props' })}><Icon name="props" size={17} />Vlastnosti dokumentu</button>
+            </>)}
+            {grp('Panely', <>
+              <button className={'btn' + (side === 'th' ? ' on' : '')} aria-pressed={side === 'th'} onClick={() => setSide(side === 'th' ? null : 'th')}><Icon name="thumbs" size={17} />Panel miniatúr</button>
+              <button className={'btn' + (side === 'bm' ? ' on' : '')} aria-pressed={side === 'bm'} onClick={() => setSide(side === 'bm' ? null : 'bm')}><Icon name="bookmark" size={17} />Panel záložiek</button>
+            </>)}
+            {grp('Priblíženie', <>
+              <button className="btn" onClick={() => ctl.current?.setZoom('1')}><Icon name="search" size={17} />100 %</button>
+              <button className="btn" onClick={() => ctl.current?.setZoom('page-width')}><Icon name="fit" size={17} />Na šírku</button>
+              <button className="btn" onClick={() => ctl.current?.setZoom('page-fit')}><Icon name="pages" size={17} />Celá strana</button>
+            </>)}
+            {grp('Zobrazenie', <>
+              <button className="btn" onClick={() => ctl.current?.rotate()}><Icon name="rotR" size={17} />Otočiť stranu</button>
+              <button className={'btn' + (darkPages ? ' on' : '')} aria-pressed={darkPages} onClick={() => setDarkPages(!darkPages)}><Icon name="invert" size={17} />Tmavé čítanie</button>
+            </>)}
+          </>
+        )}
         {mode === 'comment' && (
           <>
-            {toolBtn('select', 'Výber', 'select')}{toolBtn('hl', 'Zvýrazniť', 'hl')}{toolBtn('ul', 'Podčiarknuť', 'ul')}{toolBtn('st', 'Prečiarknuť', 'st')}
+            {grp('Označiť text', <>{toolBtn('select', 'Výber', 'select')}{toolBtn('hl', 'Zvýrazniť', 'hl')}{toolBtn('ul', 'Podčiarknuť', 'ul')}{toolBtn('st', 'Prečiarknuť', 'st')}</>)}
             <span className="sep" />
-            {toolBtn('ink', 'Kresliť', 'ink')}{toolBtn('note', 'Poznámka (komentár)', 'note')}{toolBtn('freetext', 'Textové pole', 'box')}
+            {grp('Vložiť', <>{toolBtn('ink', 'Kresliť', 'ink')}{toolBtn('note', 'Poznámka (komentár)', 'note')}{toolBtn('freetext', 'Textové pole', 'box')}</>)}
             <span className="sep" />
-            <span className="swatches" role="group" aria-label="Farba">
-              {PALETTE.map(([n, c]) => (
-                <button key={n} className={'sw' + (color.join() === c.join() ? ' on' : '')} style={{ background: rgbCss(c) }} aria-label={n} aria-pressed={color.join() === c.join()} onClick={() => setColor(c)} />
-              ))}
-            </span>
-            {(tool === 'hl' || tool === 'ul' || tool === 'st') && (
-              <label className="rad inl"><input type="checkbox" checked={askComment} onChange={(e) => setAskComment(e.target.checked)} /> Pridať komentár k označeniu</label>
-            )}
-            {tool === 'ink' && (
-              <label className="inl">Hrúbka <select value={inkWidth} onChange={(e) => setInkWidth(+e.target.value)}>{[1, 2, 4, 6].map((w) => <option key={w} value={w}>{w} pt</option>)}</select></label>
-            )}
+            {grp('Farba', <>
+              <span className="swatches" role="group" aria-label="Farba">
+                {PALETTE.map(([n, c]) => (
+                  <button key={n} className={'sw' + (color.join() === c.join() ? ' on' : '')} style={{ background: rgbCss(c) }} aria-label={n} aria-pressed={color.join() === c.join()} onClick={() => setColor(c)} />
+                ))}
+              </span>
+            </>)}
+            {(tool === 'hl' || tool === 'ul' || tool === 'st' || tool === 'ink') && grp('Možnosti', <>
+              {tool === 'ink'
+                ? <label className="inl">Hrúbka <select value={inkWidth} onChange={(e) => setInkWidth(+e.target.value)}>{[1, 2, 4, 6].map((w) => <option key={w} value={w}>{w} pt</option>)}</select></label>
+                : <label className="rad inl"><input type="checkbox" checked={askComment} onChange={(e) => setAskComment(e.target.checked)} /> Pridať komentár k označeniu</label>}
+            </>)}
           </>
         )}
         {mode === 'pages' && (
           <>
-            <button className="btn" disabled={!!busy} onClick={() => pageOps.rotate(270)}><Icon name="rotL" size={17} />Otočiť vľavo</button>
-            <button className="btn" disabled={!!busy} onClick={() => pageOps.rotate(90)}><Icon name="rotR" size={17} />Otočiť vpravo</button>
-            <button className="btn dng" disabled={!!busy} onClick={pageOps.remove}><Icon name="trash" size={17} />Zmazať</button>
-            <button className="btn" disabled={!!busy} onClick={pageOps.blank}><Icon name="plus" size={17} />Vložiť prázdnu</button>
+            {grp('Otočiť', <>
+              <button className="btn" disabled={!!busy} onClick={() => pageOps.rotate(270)}><Icon name="rotL" size={17} />Otočiť vľavo</button>
+              <button className="btn" disabled={!!busy} onClick={() => pageOps.rotate(90)}><Icon name="rotR" size={17} />Otočiť vpravo</button>
+            </>)}
+            {grp('Upraviť', <>
+              <button className="btn dng" disabled={!!busy} onClick={pageOps.remove}><Icon name="trash" size={17} />Zmazať</button>
+              <button className="btn" disabled={!!busy} onClick={pageOps.blank}><Icon name="plus" size={17} />Vložiť prázdnu</button>
+            </>)}
             <span className="sep" />
-            <button className="btn" disabled={!!busy} onClick={openMerge}><Icon name="merge" size={17} />Zlúčiť PDF…</button>
-            <button className="btn" disabled={!!busy} onClick={openSplit}><Icon name="split" size={17} />Rozdeliť…</button>
-            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'extract' })}><Icon name="export" size={17} />Extrahovať…</button>
-            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'export' })}><Icon name="image" size={17} />Exportovať obrázky…</button>
+            {grp('Súbory', <>
+              <button className="btn" disabled={!!busy} onClick={openMerge}><Icon name="merge" size={17} />Zlúčiť PDF…</button>
+              <button className="btn" disabled={!!busy} onClick={openSplit}><Icon name="split" size={17} />Rozdeliť…</button>
+              <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'extract' })}><Icon name="export" size={17} />Extrahovať…</button>
+            </>)}
+            {grp('Export', <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'export' })}><Icon name="image" size={17} />Exportovať obrázky…</button>)}
             <span className="sp" />
             <span className="ctxinfo">{sel.length ? `Vybrané strany: ${sel.length}` : 'Žiadna vybraná strana'}</span>
           </>
         )}
         {mode === 'forms' && (
           <>
-            <button className={'btn' + (hlFields ? ' on' : '')} aria-pressed={hlFields} onClick={() => setHlFields(!hlFields)}><Icon name="hl" size={17} />Zvýrazniť polia</button>
+            {grp('Zobrazenie', <button className={'btn' + (hlFields ? ' on' : '')} aria-pressed={hlFields} onClick={() => setHlFields(!hlFields)}><Icon name="hl" size={17} />Zvýrazniť polia</button>)}
             <span className="sep" />
-            {toolBtn('ftext', 'Pridať textové pole', 'box')}{toolBtn('fcheck', 'Pridať zaškrtávacie pole', 'checkbox')}
+            {grp('Pridať pole', <>{toolBtn('ftext', 'Pridať textové pole', 'box')}{toolBtn('fcheck', 'Pridať zaškrtávacie pole', 'checkbox')}</>)}
             <span className="sep" />
-            <button className="btn" disabled={!hasForm || !!busy} onClick={doClearForm}><Icon name="trash" size={17} />Vymazať údaje</button>
-            <button className="btn" disabled={!hasForm || !!busy} onClick={doFlatten}><Icon name="pages" size={17} />Zploštiť formulár</button>
+            {grp('Údaje', <>
+              <button className="btn" disabled={!hasForm || !!busy} onClick={doClearForm}><Icon name="trash" size={17} />Vymazať údaje</button>
+              <button className="btn" disabled={!hasForm || !!busy} onClick={doFlatten}><Icon name="pages" size={17} />Zploštiť formulár</button>
+            </>)}
           </>
         )}
         {mode === 'sign' && (
           <>
-            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'draw' })}><Icon name="sign" size={17} />Nakresliť podpis…</button>
-            <button className="btn" disabled={!!busy} onClick={pickSignatureImage}><Icon name="image" size={17} />Vložiť obrázok podpisu…</button>
+            {grp('Vizuálny podpis', <>
+              <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'draw' })}><Icon name="sign" size={17} />Nakresliť podpis…</button>
+              <button className="btn" disabled={!!busy} onClick={pickSignatureImage}><Icon name="image" size={17} />Vložiť obrázok podpisu…</button>
+            </>)}
             <span className="sep" />
-            <button className="btn pri" disabled={!!busy} onClick={openCert}><Icon name="key" size={17} />Podpísať certifikátom…</button>
-            <button className="btn" disabled={!!busy} onClick={showSigs}><Icon name="check" size={17} />Overiť podpisy</button>
+            {grp('Digitálny podpis', <>
+              <button className="btn pri" disabled={!!busy} onClick={openCert}><Icon name="key" size={17} />Podpísať certifikátom…</button>
+              <button className="btn" disabled={!!busy} onClick={showSigs}><Icon name="check" size={17} />Overiť podpisy</button>
+            </>)}
             {placing && (
               <>
                 <span className="sep" />
-                <button className="btn" onClick={() => { setPlacing(null); setTool('select'); }}><Icon name="x" size={17} />Zrušiť umiestnenie</button>
+                {grp('Umiestnenie', <button className="btn" onClick={() => { setPlacing(null); setTool('select'); }}><Icon name="x" size={17} />Zrušiť umiestnenie</button>)}
               </>
             )}
           </>
         )}
         {mode === 'protect' && (
           <>
-            <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'protect' })}><Icon name="lock" size={17} />{s?.protect ? 'Zmeniť ochranu…' : 'Nastaviť heslo…'}</button>
-            <button className="btn" disabled={!!busy} onClick={doStripMeta}><Icon name="tag" size={17} />Odstrániť metadáta</button>
+            {grp('Heslo', <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'protect' })}><Icon name="lock" size={17} />{s?.protect ? 'Zmeniť ochranu…' : 'Nastaviť heslo…'}</button>)}
+            {grp('Súkromie', <button className="btn" disabled={!!busy} onClick={doStripMeta}><Icon name="tag" size={17} />Odstrániť metadáta</button>)}
             <span className="sp" />
             <span className="ctxinfo">{s?.protect ? 'Uloží sa chránený heslom (AES-256)' : 'Bez hesla'}</span>
           </>
         )}
         {mode === 'redact' && (
           <>
-            {toolBtn('redact', 'Označiť oblasť', 'redact')}
-            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'findmarks' })}><Icon name="search" size={17} />Nájsť a označiť text…</button>
-            <button className="btn" disabled={!marks.length} onClick={() => setMarks([])}><Icon name="x" size={17} />Zrušiť označenia</button>
+            {grp('Označiť', <>
+              {toolBtn('redact', 'Označiť oblasť', 'redact')}
+              <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'findmarks' })}><Icon name="search" size={17} />Nájsť a označiť text…</button>
+              <button className="btn" disabled={!marks.length} onClick={() => setMarks([])}><Icon name="x" size={17} />Zrušiť označenia</button>
+            </>)}
             <span className="sep" />
-            <button className="btn dngbtn" disabled={!marks.length || !!busy} onClick={() => setDlg({ k: 'redactgo' })}><Icon name="check" size={17} />Zakryť natrvalo ({marks.length})</button>
+            {grp('Použiť', <button className="btn dngbtn" disabled={!marks.length || !!busy} onClick={() => setDlg({ k: 'redactgo' })}><Icon name="check" size={17} />Zakryť natrvalo ({marks.length})</button>)}
           </>
         )}
         {mode === 'edit' && (
           <>
-            <button className="btn on" aria-pressed="true"><Icon name="text" size={17} />Kliknúť a prepísať</button>
-            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'replace' })}><Icon name="search" size={17} />Nájsť a nahradiť všade…</button>
+            {grp('Text', <>
+              <button className="btn on" aria-pressed="true"><Icon name="text" size={17} />Kliknúť a prepísať</button>
+              <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'replace' })}><Icon name="search" size={17} />Nájsť a nahradiť všade…</button>
+            </>)}
             <span className="sep" />
-            <label className="rad inl"><input type="checkbox" checked={editPerm} onChange={(e) => setEditPerm(e.target.checked)} /> Pôvodný text natrvalo odstrániť</label>
+            {grp('Možnosti', <label className="rad inl"><input type="checkbox" checked={editPerm} onChange={(e) => setEditPerm(e.target.checked)} /> Pôvodný text natrvalo odstrániť</label>)}
           </>
         )}
         {mode === 'ocr' && (
           <>
-            <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'ocr' })}><Icon name="ocr" size={17} />Rozpoznať text…</button>
+            {grp('Rozpoznanie', <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'ocr' })}><Icon name="ocr" size={17} />Rozpoznať text…</button>)}
             <span className="sep" />
-            <button className="btn" disabled={!doc || !!busy} onClick={() => chooseMode('edit')}><Icon name="text" size={17} />Upraviť text</button>
-            <button className="btn" disabled={!doc || !!busy} onClick={() => void doExportText('docx')}><Icon name="word" size={17} />Uložiť ako Word…</button>
-            <button className="btn" disabled={!doc || !!busy} onClick={() => void doExportText('txt')}><Icon name="export" size={17} />Uložiť ako text…</button>
+            {grp('Ďalej', <>
+              <button className="btn" disabled={!doc || !!busy} onClick={() => chooseMode('edit')}><Icon name="text" size={17} />Upraviť text</button>
+              <button className="btn" disabled={!doc || !!busy} onClick={() => void doExportText('docx')}><Icon name="word" size={17} />Uložiť ako Word…</button>
+              <button className="btn" disabled={!doc || !!busy} onClick={() => void doExportText('txt')}><Icon name="export" size={17} />Uložiť ako text…</button>
+            </>)}
           </>
         )}
         {mode === 'tools' && (
           <>
-            <button className="btn" disabled={!!busy} onClick={doCompare}><Icon name="compare" size={17} />Porovnať s iným PDF…</button>
-            <button className="btn" disabled={!!busy} onClick={doOptimize}><Icon name="shrink" size={17} />Zmenšiť veľkosť súboru</button>
-            <button className="btn" disabled={!!busy} onClick={doStripMeta}><Icon name="tag" size={17} />Odstrániť metadáta</button>
+            {grp('Dokument', <>
+              <button className="btn" disabled={!!busy} onClick={doCompare}><Icon name="compare" size={17} />Porovnať s iným PDF…</button>
+              <button className="btn" disabled={!!busy} onClick={doOptimize}><Icon name="shrink" size={17} />Zmenšiť veľkosť súboru</button>
+              <button className="btn" disabled={!!busy} onClick={doStripMeta}><Icon name="tag" size={17} />Odstrániť metadáta</button>
+            </>)}
             <span className="sep" />
-            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'export' })}><Icon name="image" size={17} />Exportovať obrázky…</button>
-            <button className="btn" disabled={!!busy} onClick={() => void doExportText('docx')}><Icon name="word" size={17} />Uložiť ako Word…</button>
-            <button className="btn" disabled={!!busy} onClick={() => void doExportText('txt')}><Icon name="export" size={17} />Uložiť ako text…</button>
+            {grp('Previesť', <>
+              <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'export' })}><Icon name="image" size={17} />Exportovať obrázky…</button>
+              <button className="btn" disabled={!!busy} onClick={() => void doExportText('docx')}><Icon name="word" size={17} />Uložiť ako Word…</button>
+              <button className="btn" disabled={!!busy} onClick={() => void doExportText('txt')}><Icon name="export" size={17} />Uložiť ako text…</button>
+            </>)}
           </>
         )}
       </div>
