@@ -306,13 +306,13 @@ export default function App() {
       setFileKey((k) => k + 1);
       setQuery('');
       setFind({ cur: 0, total: 0, notFound: false });
-      document.title = `${f.name} – Via.Imagia PDF ProViewer`;
+      document.title = `${f.name} – Via.Imagia PDF Editor`;
     } catch (e) {
       sess.current = prev && prev !== sess.current ? (c.doc ? prev : null) : prev;
       if (!c.doc) {
         sess.current = null;
         setDoc(null);
-        document.title = 'Via.Imagia PDF ProViewer';
+        document.title = 'Via.Imagia PDF Editor';
       }
       if (!(e instanceof PasswordCancelled)) setError(friendly(e));
     } finally {
@@ -360,7 +360,7 @@ export default function App() {
       const res = await saveFile(name, bytes, { mime: 'application/pdf', ext: 'pdf', label: 'Dokumenty PDF', path });
       if (res) {
         cur.markSaved(res.name, res.path);
-        document.title = `${res.name} – Via.Imagia PDF ProViewer`;
+        document.title = `${res.name} – Via.Imagia PDF Editor`;
         setInfo(`Uložené: ${res.name}`);
         setRev((v) => v + 1);
       }
@@ -841,7 +841,7 @@ export default function App() {
     if (r !== 'ok') return;
     await apply('Odstránenie metadát', async (b) => {
       const d = await PDFDocument.load(b, { updateMetadata: false });
-      d.setTitle(''); d.setAuthor(''); d.setSubject(''); d.setKeywords([]); d.setCreator(''); d.setProducer('Via.Imagia PDF ProViewer');
+      d.setTitle(''); d.setAuthor(''); d.setSubject(''); d.setKeywords([]); d.setCreator(''); d.setProducer('Via.Imagia PDF Editor');
       d.catalog.delete(PDFName.of('Metadata'));
       return d.save({ useObjectStreams: false, updateFieldAppearances: false });
     });
@@ -1081,7 +1081,7 @@ export default function App() {
       onDrop={onDrop}
     >
       <header className="tb">
-        <div className="logo"><Logo /><div><b>Via.Imagia</b><small>PDF ProViewer</small></div></div>
+        <div className="logo"><Logo /><div><b>Via.Imagia</b><small>PDF Editor</small></div></div>
         <div className="dtab" title={name ? (dirty ? `${name} – neuložené zmeny` : name) : undefined}>
           {dirty && <i className="dot" aria-label="Neuložené zmeny" />}<span>{name || 'Žiadny dokument'}</span>
         </div>

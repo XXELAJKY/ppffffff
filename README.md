@@ -1,4 +1,4 @@
-# Via.Imagia PDF ProViewer
+# Via.Imagia PDF Editor
 
 Ľahká desktopová náhrada Adobe Acrobat Pro pre Windows a macOS. Všetko beží lokálne, žiadne dáta neopúšťajú počítač a program nepotrebuje internet ani účet.
 
