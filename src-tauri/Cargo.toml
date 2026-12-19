@@ -1,6 +1,6 @@
 [package]
 name = "via-imagia-pdf-proviewer"
-version = "0.7.2"
+version = "0.7.3"
 description = "Via.Imagia PDF Editor"
 edition = "2021"
 

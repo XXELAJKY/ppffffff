@@ -1,0 +1,36 @@
+"""Test pomocníka: F1 a ikona ? otvoria príručku na kapitole aktuálneho režimu, hľadanie, Esc zavrie."""
+import os
+from playwright.sync_api import sync_playwright
+FIX = os.environ.get('FIX', '/tmp/t')
+R = []
+def check(n, c, x=''): R.append(bool(c)); print(('PASS ' if c else 'FAIL ') + n, x, flush=True)
+with sync_playwright() as p:
+    b = p.chromium.launch(**({'executable_path': os.environ['CHROME']} if os.environ.get('CHROME') else {}))
+    pg = b.new_page(viewport={'width': 1360, 'height': 900}); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(os.environ.get('BASE_URL', 'http://localhost:4173/'))
+    pg.wait_for_timeout(800)
+    hf = pg.frame_locator('aside.help iframe')
+    title = lambda: hf.locator('section:not([hidden]) h1').inner_text()
+    pg.keyboard.press('F1'); pg.wait_for_selector('aside.help'); pg.wait_for_timeout(800)
+    check('F1 bez dokumentu: kapitola Inštalácia', 'Inštalácia' in title())
+    check('pomocník má 16 kapitol a obrázky', hf.locator('aside a[data-id^="k"]').count() == 16 and hf.locator('figure img').count() >= 20)
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    check('Esc pomocníka zavrie', pg.locator('aside.help').count() == 0)
+    with pg.expect_file_chooser() as fc: pg.get_by_role('button', name='Otvoriť súbor…').click()
+    fc.value.set_files(FIX + '/test.pdf'); pg.wait_for_selector('.pdfViewer .page canvas'); pg.wait_for_timeout(1000)
+    pg.get_by_role('button', name='Komentáre', exact=True).click(); pg.wait_for_timeout(500)
+    pg.get_by_role('button', name='Pomocník', exact=True).click(); pg.wait_for_timeout(800)
+    check('ikona ? v režime Komentáre: kapitola Komentáre', 'Komentáre' in title(), title())
+    pg.get_by_role('button', name='Pomocník', exact=True).click(); pg.wait_for_timeout(300)
+    check('druhý klik na ? zavrie', pg.locator('aside.help').count() == 0)
+    pg.get_by_role('button', name='OCR', exact=True).click(); pg.wait_for_timeout(500)
+    pg.locator('.scroll').click(position={'x': 5, 'y': 5}); pg.keyboard.press('F1'); pg.wait_for_timeout(800)
+    check('F1 v režime OCR: kapitola OCR', 'OCR' in title(), title())
+    hf.locator('#q').fill('heslo'); pg.wait_for_timeout(300)
+    check('hľadanie bez diakritiky nájde Ochranu heslom', hf.locator('#reslist a').filter(has_text='Ochrana heslom').count() == 1)
+    pg.get_by_role('button', name='Roztiahnuť pomocníka').click(); pg.wait_for_timeout(300)
+    check('roztiahnutie na celú šírku', pg.locator('aside.help.wide').count() == 1)
+    check('bez chýb na stránke', not errs, str(errs))
+    b.close()
+print(sum(R), '/', len(R))

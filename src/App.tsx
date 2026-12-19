@@ -14,6 +14,7 @@ import { CompareDialog, FindMarksDialog, OcrDialog, RedactApplyDialog, ReplaceDi
 import { exportDocx, exportTxt } from './ops/textexport';
 import { AboutDialog, APP_VERSION } from './components/About';
 import { Icon, Logo, type IconName } from './components/Icons';
+import HelpPanel, { helpChapter } from './components/HelpPanel';
 import { applyReplace, planReplace, textItemAt, type ReplaceItem } from './ops/textedit';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { addField, clearForm, flattenForm } from './ops/forms';
@@ -135,6 +136,7 @@ export default function App() {
   const [busy, setBusy] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
+  const [help, setHelp] = useState<string | null>(null);
   const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' | 'draw' | 'cert' | 'protect' | 'export' | 'ocr' | 'findmarks' | 'redactgo' | 'replace' | 'saveas' | 'about' } | { k: 'compare'; a: import('pdfjs-dist').PDFDocumentProxy; b: import('pdfjs-dist').PDFDocumentProxy; nameB: string; destroy: () => Promise<void> } | { k: 'split'; starts: number[] | null } | { k: 'sigs'; list: SigStatus[] }>(null);
   const [placing, setPlacing] = useState<Pending | null>(null);
   const [hlFields, setHlFields] = useState(true);
@@ -983,6 +985,7 @@ export default function App() {
   /* ------- klávesové skratky ------- */
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      if (e.key === 'F1') { e.preventDefault(); setHelp(helpChapter(mode, !!doc)); return; }
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
       const k = e.key.toLowerCase();
@@ -1000,7 +1003,7 @@ export default function App() {
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [doc, doOpen, doPrint, doSave, doUndo]);
+  }, [doc, mode, doOpen, doPrint, doSave, doUndo]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -1134,6 +1137,7 @@ export default function App() {
         {iconBtn('Vlastnosti', 'props', () => setDlg({ k: 'props' }), { disabled: !doc, title: 'Vlastnosti dokumentu', cls: 'hi' })}
         {iconBtn(theme === 'dark' ? 'Svetlé rozhranie' : 'Tmavé rozhranie', theme === 'dark' ? 'sun' : 'moon', () => setTheme(theme === 'dark' ? 'light' : 'dark'), { cls: 'hi' })}
         {iconBtn(ui === 'm365' ? 'Vzhľad Via' : 'Vzhľad Microsoft 365', 'layout', () => setUi(ui === 'm365' ? 'via' : 'm365'), { cls: 'hi', title: ui === 'm365' ? 'Prepnúť na vzhľad Via' : 'Prepnúť na vzhľad v štýle Microsoft 365 (pás nástrojov)' })}
+        {iconBtn('Pomocník', 'help', () => setHelp(help === null ? helpChapter(mode, !!doc) : null), { cls: 'hi', pressed: help !== null, title: 'Pomocník (F1)' })}
         {iconBtn('O programe', 'info', () => setDlg({ k: 'about' }), { cls: 'hi' })}
       </header>
 
@@ -1484,6 +1488,7 @@ export default function App() {
             </div>
           </aside>
         )}
+        {help !== null && <HelpPanel chapter={help} theme={theme} onClose={() => setHelp(null)} />}
       </div>
 
       <footer className="sb">

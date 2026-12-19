@@ -298,3 +298,9 @@ button{cursor:pointer}
 [data-ui=m365] .note{background:var(--acc-t);color:var(--acc-d)}
 [data-ui=m365] .sb{background:var(--bg);border-top:1px solid var(--line)}
 [data-ui=m365] .vnav{border-radius:8px}
+/* pomocník */
+.help{width:440px;flex:none;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.help.wide{position:absolute;inset:0 0 0 auto;width:min(1100px,100%);z-index:30;box-shadow:-8px 0 30px rgba(0,0,0,.18)}
+.help .rhead h4{flex:1;display:flex;align-items:center;gap:8px}
+.help iframe{flex:1;width:100%;border:0;background:var(--panel)}
+.main{position:relative}

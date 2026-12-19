@@ -69,6 +69,8 @@ const only = process.argv[2];
   await step('18', async () => { await mode('Čítať'); await pg.getByRole('button', { name: 'Tmavé rozhranie' }).click(); await shot('18-tmavy-rezim'); await pg.getByRole('button', { name: 'Svetlé rozhranie' }).click(); });
   await step('19', async () => { await btn('Vlastnosti').click(); await shot('19-vlastnosti'); await esc(); });
   await step('20', async () => { await btn('O programe').click(); await shot('20-o-programe'); await esc(); });
+  await step('20', async () => { await mode('Podpis'); await pg.getByRole('button', { name: 'Pomocník', exact: true }).click(); await pg.waitForTimeout(1500); await shot('23-pomocnik'); await pg.getByRole('button', { name: 'Pomocník', exact: true }).click(); });
+  await step('20', async () => { await mode('Komentáre'); await pg.getByRole('button', { name: 'Vzhľad Microsoft 365' }).click(); await pg.waitForTimeout(1200); await shot('24-vzhlad-m365'); await pg.getByRole('button', { name: 'Vzhľad Via' }).click(); await pg.waitForTimeout(800); });
   await step('21', async () => {
     await esc(); await esc(); await open('sken.pdf'); await mode('OCR'); await btn('Rozpoznať text…').click(); await shot('21-ocr-dialog');
     await modal().getByRole('button', { name: 'Rozpoznať', exact: true }).click(); await settle(); await shot('22-ocr-hotovo');

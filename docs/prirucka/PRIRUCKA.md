@@ -1,8 +1,8 @@
-# Via.Imagia PDF ProViewer – používateľská príručka
+# Via.Imagia PDF Editor – používateľská príručka
 
-Verzia programu 0.7.0 · december 2026
+Verzia programu 0.7 · december 2026
 
-Via.Imagia PDF ProViewer je prehliadač a editor PDF pre Windows a macOS. Všetko sa spracúva priamo na vašom počítači: dokumenty nikam neodchádzajú, program nepotrebuje internet ani účet.
+Via.Imagia PDF Editor je prehliadač a editor PDF pre Windows a macOS. Všetko sa spracúva priamo na vašom počítači: dokumenty nikam neodchádzajú, program nepotrebuje internet ani účet.
 
 ## Obsah
 
@@ -19,7 +19,7 @@ Via.Imagia PDF ProViewer je prehliadač a editor PDF pre Windows a macOS. Všetk
 11. [Redakcia: trvalé zakrytie](#11-redakcia-trvalé-zakrytie)
 12. [Nástroje](#12-nástroje)
 13. [Uloženie, Späť a Znova](#13-uloženie-späť-a-znova)
-14. [Vzhľad, vlastnosti a O programe](#14-vzhľad-vlastnosti-a-o-programe)
+14. [Vzhľad, vlastnosti, pomocník a O programe](#14-vzhľad-vlastnosti-pomocník-a-o-programe)
 15. [Klávesové skratky](#15-klávesové-skratky)
 16. [Obmedzenia a časté otázky](#16-obmedzenia-a-časté-otázky)
 
@@ -43,7 +43,7 @@ Po spustení uvidíte úvodnú obrazovku. Dokument otvoríte tlačidlom **Otvori
 
 | Časť | Čo obsahuje |
 |---|---|
-| **Hlavička** (tmavomodrý pruh hore) | logo, názov otvoreného súboru (bodka pred ním = neuložené zmeny), **Otvoriť…**, **Uložiť** so šípkou pre **Uložiť ako…**, **Späť** a **Znova**, vyhľadávanie, a vpravo **Tlačiť**, **Vlastnosti**, prepínač **svetlé/tmavé rozhranie** a **O programe** |
+| **Hlavička** (tmavomodrý pruh hore) | logo, názov otvoreného súboru (bodka pred ním = neuložené zmeny), **Otvoriť…**, **Uložiť** so šípkou pre **Uložiť ako…**, **Späť** a **Znova**, vyhľadávanie, a vpravo **Tlačiť**, **Vlastnosti**, prepínač **svetlé/tmavé rozhranie**, prepínač **vzhľadu** (Via alebo Microsoft 365), **Pomocník** (?) a **O programe** |
 | **Lišta režimov** | Čítať, Komentáre, Upraviť text, Formuláre, Podpis, Strany, OCR, Ochrana, Redakcia, Nástroje |
 | **Lišta nástrojov** | tlačidlá zvoleného režimu (v režime Čítať sa nezobrazuje) |
 | **Ľavý okraj** | ikony **Miniatúry** a **Záložky**, ktoré otvoria bočný panel |
@@ -228,11 +228,15 @@ Strany s redakciou sa zmenia na obrázky (súbor bude väčší a text sa dá ob
 
 ![Uložiť ako](obrazky/17-ulozit-ako.png)
 
-## 14. Vzhľad, vlastnosti a O programe
+## 14. Vzhľad, vlastnosti, pomocník a O programe
 
 Ikona mesiaca v hlavičke prepne **tmavé rozhranie**, ikona slnka vráti svetlé. Ak chcete tmavé aj samotné strany dokumentu, použite **Tmavé strany** v plávajúcej navigácii.
 
 ![Tmavé rozhranie](obrazky/18-tmavy-rezim.png)
+
+Ikona **vzhľadu** vedľa nej prepína medzi vzhľadom **Via** (predvolený) a vzhľadom **v štýle Microsoft 365** s pásom nástrojov, ktorý poznáte z Wordu a Excelu. Funkcie sú v oboch rovnaké, mení sa len usporiadanie a farby.
+
+![Vzhľad v štýle Microsoft 365](obrazky/24-vzhlad-m365.png)
 
 **Vlastnosti** ukážu údaje o súbore: veľkosť, počet strán, formát, autora, program, verziu PDF a dátumy.
 
@@ -242,12 +246,17 @@ Ikona mesiaca v hlavičke prepne **tmavé rozhranie**, ikona slnka vráti svetl�
 
 ![O programe](obrazky/20-o-programe.png)
 
+**Pomocník** otvoríte klávesom **F1** alebo ikonou **?** v hlavičke. Zobrazí sa na pravej strane okna vedľa dokumentu, rovno na kapitole k režimu, v ktorom práve pracujete. Má obsah, hľadanie a funguje bez internetu. Tlačidlom so šípkami ho roztiahnete na celú šírku, krížikom alebo klávesom **Esc** ho zavriete.
+
+![Pomocník vedľa dokumentu](obrazky/23-pomocnik.png)
+
 ## 15. Klávesové skratky
 
 Na Macu namiesto **Ctrl** používajte **⌘**.
 
 | Skratka | Akcia |
 |---|---|
+| F1 | pomocník k aktuálnemu režimu |
 | Ctrl+O | otvoriť súbor |
 | Ctrl+S | uložiť |
 | Ctrl+Shift+S | uložiť ako (PDF, Word, text) |
