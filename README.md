@@ -2,7 +2,7 @@
 
 Ľahká desktopová náhrada Adobe Acrobat Pro pre Windows a macOS. Všetko beží lokálne, žiadne dáta neopúšťajú počítač a program nepotrebuje internet ani účet.
 
-Verzia **0.5.1**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a validácia PDF/A.
+Verzia **0.7.0**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a validácia PDF/A.
 
 ## Čo program vie
 
@@ -20,6 +20,7 @@ Verzia **0.5.1**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a valid�
 | Uložiť ako Word / text | text dokumentu (aj po OCR) ako `.docx` alebo `.txt` na voľnú úpravu, bez obrázkov a pôvodného rozloženia |
 | O programe | autor VIAIMAGIA.COM, vývoj s pomocou Claude AI (Anthropic), QR kód Buy Me a Coffee |
 | Nástroje | porovnanie dvoch PDF, zmenšenie veľkosti, odstránenie metadát, export strán do PNG/JPG |
+| Vzhľad | dizajn Via.Imagia: navy hlavička s logom, ikony, lišta nástrojov v jednom riadku, plávajúca navigácia strán a priblíženia, skrývateľný pravý panel, svetlé a tmavé rozhranie |
 | Všeobecne | späť/znova (Ctrl/⌘+Z, Ctrl/⌘+Y), uložiť (Ctrl/⌘+S), uložiť ako, ochrana pred stratou neuložených zmien |
 
 ## Technológia

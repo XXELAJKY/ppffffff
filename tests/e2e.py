@@ -21,7 +21,7 @@ with sync_playwright() as p:
     pg.wait_for_selector('.pdfViewer .page canvas',timeout=15000)
     pg.wait_for_timeout(1500)
     check('render: canvas s obsahom', pg.evaluate("document.querySelector('.pdfViewer .page canvas').width>100"))
-    check('počet strán 12', pg.locator('.ctx').inner_text().count('12')>=1 and pg.locator('.pdfViewer .page').count()==12, str(pg.locator('.pdfViewer .page').count()))
+    check('počet strán 12', pg.locator('.vnav').inner_text().count('12')>=1 and pg.locator('.pdfViewer .page').count()==12, str(pg.locator('.pdfViewer .page').count()))
     pg.wait_for_selector('.th canvas',timeout=10000); pg.wait_for_timeout(800)
     check('miniatúry: 12 tlačidiel', pg.locator('.th').count()==12)
     check('miniatúra vykreslená', pg.evaluate("document.querySelector('.th canvas').width>50"))
