@@ -4,6 +4,8 @@
 
 Verzia **0.7.0**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a validácia PDF/A.
 
+**Používateľská príručka so snímkami obrazovky:** [docs/prirucka/PRIRUCKA.md](docs/prirucka/PRIRUCKA.md)
+
 ## Čo program vie
 
 | Oblasť | Funkcie |
