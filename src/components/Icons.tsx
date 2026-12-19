@@ -48,6 +48,7 @@ const P = {
   bookmark: 'M6 3h12v18l-6-4-6 4z',
   tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
   props: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 9h8M8 13h8M8 17h4',
+  layout: 'M3 4h18v16H3zM3 9h18M9 9v11',
   invert: 'M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18',
 } as const;
 
