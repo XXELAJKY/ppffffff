@@ -21,4 +21,12 @@ for i in range(1, 13):
 c.save()
 w = PdfWriter(); w.append(PdfReader(f'{out}/test.pdf')); w.encrypt('tajne'); w.write(f'{out}/enc.pdf')
 open(f'{out}/bad.pdf', 'wb').write(b'tohto nie je pdf')
+# formulár
+c = canvas.Canvas(f'{out}/form.pdf', pagesize=A4)
+c.setFont('Helvetica-Bold', 16); c.drawString(60, 780, 'Prihlaska')
+c.setFont('Helvetica', 12); c.drawString(60, 740, 'Meno:'); c.drawString(60, 700, 'Suhlas:'); c.drawString(60, 660, 'Mesto:')
+c.acroForm.textfield(name='meno', x=130, y=732, width=250, height=22, borderStyle='solid', forceBorder=True)
+c.acroForm.checkbox(name='suhlas', x=130, y=696, size=16, borderStyle='solid', forceBorder=True)
+c.acroForm.choice(name='mesto', x=130, y=652, width=150, height=22, options=['Bratislava', 'Kosice', 'Zilina'], value='Bratislava', fieldFlags='combo', forceBorder=True)
+c.showPage(); c.setFont('Helvetica', 12); c.drawString(60, 780, 'Druha strana'); c.showPage(); c.save()
 print('fixtures v', out)

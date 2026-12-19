@@ -1,6 +1,15 @@
+export interface Protect {
+  user: string;
+  owner: string;
+  print: boolean;
+  copy: boolean;
+  modify: boolean;
+}
+
 export interface Snapshot {
   bytes: Uint8Array;
   label: string;
+  protect?: Protect;
 }
 
 const MAX_STEPS = 20;
@@ -18,6 +27,9 @@ export class Session {
   needsDecrypt = false;
   /** Pracovná kópia už bola skontrolovaná a pripravená na úpravy (nie je šifrovaná). */
   editable = false;
+  /** Ochrana, ktorá sa použije pri uložení (heslo a obmedzenia). */
+  protect?: Protect;
+  savedProtect?: Protect;
   undoStack: Snapshot[] = [];
   redoStack: Snapshot[] = [];
 
@@ -30,7 +42,7 @@ export class Session {
   }
 
   get dirty() {
-    return this.bytes !== this.saved;
+    return this.bytes !== this.saved || JSON.stringify(this.protect) !== JSON.stringify(this.savedProtect);
   }
   get canUndo() {
     return this.undoStack.length > 0;
@@ -50,8 +62,9 @@ export class Session {
     }
   }
 
-  push(next: Uint8Array, label: string) {
-    this.undoStack.push({ bytes: this.bytes, label });
+  push(next: Uint8Array, label: string, protect: Protect | null | 'keep' = 'keep') {
+    this.undoStack.push({ bytes: this.bytes, label, protect: this.protect });
+    if (protect !== 'keep') this.protect = protect ?? undefined;
     this.redoStack = [];
     this.bytes = next;
     this.trim();
@@ -67,21 +80,24 @@ export class Session {
   undo(): boolean {
     const s = this.undoStack.pop();
     if (!s) return false;
-    this.redoStack.push({ bytes: this.bytes, label: s.label });
+    this.redoStack.push({ bytes: this.bytes, label: s.label, protect: this.protect });
     this.bytes = s.bytes;
+    this.protect = s.protect;
     return true;
   }
 
   redo(): boolean {
     const s = this.redoStack.pop();
     if (!s) return false;
-    this.undoStack.push({ bytes: this.bytes, label: s.label });
+    this.undoStack.push({ bytes: this.bytes, label: s.label, protect: this.protect });
     this.bytes = s.bytes;
+    this.protect = s.protect;
     return true;
   }
 
   markSaved(name?: string, path?: string) {
     this.saved = this.bytes;
+    this.savedProtect = this.protect;
     if (name) this.name = name;
     if (path) this.path = path;
   }

@@ -56,9 +56,11 @@ function fail(r: QpdfResult, what: string): never {
 }
 
 /** Vráti true, ak je dokument šifrovaný (vyžaduje heslo alebo má obmedzenia). */
+/** Zistí, či je dokument šifrovaný (aj bez hesla na otvorenie, len s obmedzeniami). */
 export async function isEncrypted(bytes: Uint8Array): Promise<boolean> {
-  const r = await qpdf(['--requires-password', '/in.pdf'], { 'in.pdf': bytes });
-  return r.code === 0 || r.code === 3;
+  const r = await qpdf(['--show-encryption', '/in.pdf'], { 'in.pdf': bytes });
+  // 0 = nešifrovaný, 2 = nepodarilo sa otvoriť bez hesla (šifrovaný); výpis programu sa v prehliadači nedá spoľahlivo čítať
+  return r.code === 2;
 }
 
 export async function decrypt(bytes: Uint8Array, password: string): Promise<Uint8Array> {

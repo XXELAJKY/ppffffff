@@ -3,10 +3,13 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { PasswordCancelled, PdfController } from './engine/controller';
 import { clearPrintRoot, printDocument } from './engine/print';
 import { ToolLayer, type Tool, type ToolHost } from './engine/tools';
-import { listenExternalOpen, pickPdf, readFile, saveFile, saveFiles, type PickedFile } from './platform';
-import { Session } from './session';
+import { listenExternalOpen, pickFiles, pickPdf, readFile, saveFile, saveFiles, type PickedFile } from './platform';
+import { Session, type Protect } from './session';
 import { addAnnotations, removeAnnotation, setAnnotationText, type NewAnnot, type RGB } from './ops/annots';
 import { decrypt, encrypt, isEncrypted } from './ops/qpdf';
+import { addField, clearForm, flattenForm } from './ops/forms';
+import { placeImage, signPdf, verifySignatures, type SigStatus } from './ops/sign';
+import { CertSignDialog, ExportImagesDialog, ProtectDialog, SigListDialog, SignDrawDialog, type CertSignParams, type ExportParams } from './components/Dialogs2';
 import { groupsOfN as _g, insertBlank, keepPages, mergeFiles, rotatePages, splitByRanges, type MergeItem } from './ops/pages';
 import Thumbnails from './components/Thumbnails';
 import Outline from './components/Outline';
@@ -20,7 +23,7 @@ void _g;
 
 type Side = 'th' | 'bm' | null;
 type Theme = 'light' | 'dark';
-type Mode = 'view' | 'comment' | 'pages';
+type Mode = 'view' | 'comment' | 'pages' | 'forms' | 'sign' | 'protect';
 
 const ZOOMS: [string, string][] = [
   ['page-width', 'Na šírku'],
@@ -33,9 +36,9 @@ const MODES: [string, Mode | '', string?][] = [
   ['Zobrazenie', 'view'],
   ['Komentáre', 'comment'],
   ['Strany', 'pages'],
-  ['Formuláre', '', 'etapa 2'],
-  ['Podpis', '', 'etapa 2'],
-  ['Ochrana', '', 'etapa 3'],
+  ['Formuláre', 'forms'],
+  ['Podpis', 'sign'],
+  ['Ochrana', 'protect'],
   ['OCR', '', 'etapa 3'],
 ];
 
@@ -49,7 +52,7 @@ const PALETTE: [string, RGB][] = [
 ];
 const DEFAULT_COLOR: Record<Tool, RGB> = {
   select: PALETTE[0][1], hl: PALETTE[0][1], ul: PALETTE[4][1], st: PALETTE[4][1],
-  ink: PALETTE[4][1], note: PALETTE[0][1], freetext: PALETTE[5][1],
+  ink: PALETTE[4][1], note: PALETTE[0][1], freetext: PALETTE[5][1], ftext: PALETTE[5][1], fcheck: PALETTE[5][1], place: PALETTE[5][1],
 };
 const rgbCss = (c: RGB) => `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`;
 
@@ -81,6 +84,7 @@ type Req =
   | { k: 'confirm'; title: string; text: string; ok: string; danger?: boolean; extra?: string; resolve: (r: 'ok' | 'extra' | 'cancel') => void }
   | { k: 'text'; kind: 'note' | 'freetext'; initial?: string; resolve: (r: { text: string; size: number } | null) => void }
   | { k: 'password'; wrong: boolean; resolve: (v: string | null) => void };
+type Pending = { kind: 'image'; data: Uint8Array; mime: 'image/png' | 'image/jpeg' } | { kind: 'cert'; p: CertSignParams };
 
 export default function App() {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -110,7 +114,10 @@ export default function App() {
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' } | { k: 'split'; starts: number[] | null }>(null);
+  const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' | 'draw' | 'cert' | 'protect' | 'export' } | { k: 'split'; starts: number[] | null } | { k: 'sigs'; list: SigStatus[] }>(null);
+  const [placing, setPlacing] = useState<Pending | null>(null);
+  const [hlFields, setHlFields] = useState(true);
+  const [hasForm, setHasForm] = useState(false);
   const [req, setReq] = useState<Req | null>(null);
   const [printing, setPrinting] = useState<{ done: number; total: number } | null>(null);
   const cancelPrint = useRef(false);
@@ -193,6 +200,7 @@ export default function App() {
       author: () => live.current.author,
       askText: (kind) => askTextRef.current(kind),
       emit: (list, label) => emitRef.current(list, label),
+      place: (kind, pg, rect) => placeRef.current(kind, pg, rect),
     };
     const tl = new ToolLayer(c, host);
     return () => {
@@ -200,6 +208,7 @@ export default function App() {
       void c.close();
     };
   }, []);
+  const placeRef = useRef<(kind: 'ftext' | 'fcheck' | 'place', pg: number, rect: [number, number, number, number]) => void>(() => {});
   const askTextRef = useRef(askText);
   askTextRef.current = askText;
 
@@ -211,6 +220,19 @@ export default function App() {
     cur.editable = true;
   }, []);
 
+  /** Uloží hodnoty vyplnené vo formulári do pracovnej kópie (ak nejaké sú). */
+  const commitForms = useCallback(async () => {
+    const cur = sess.current;
+    const d = ctl.current?.doc;
+    if (!cur || !d || d.annotationStorage.size === 0) return;
+    await ensureEditable();
+    const out = await d.saveDocument();
+    cur.push(out, 'Vyplnenie formulára');
+    await reloadView(out, true);
+  }, [ensureEditable, reloadView]);
+  const commitRef = useRef(commitForms);
+  commitRef.current = commitForms;
+
   const apply = useCallback(
     async (label: string, fn: (bytes: Uint8Array) => Promise<Uint8Array>) => {
       const cur = sess.current;
@@ -219,7 +241,8 @@ export default function App() {
       setError(null);
       try {
         await ensureEditable();
-        const next = await fn(cur.bytes);
+        await commitRef.current();
+        const next = await fn(sess.current!.bytes);
         cur.push(next, label);
         await reloadView(next, true);
         return true;
@@ -250,6 +273,12 @@ export default function App() {
       const next = new Session(f.name, f.data, f.path);
       sess.current = next;
       await reloadView(f.data, false);
+      if (next.password) {
+        next.protect = { user: next.password, owner: next.password, print: true, copy: true, modify: true };
+        next.savedProtect = next.protect;
+        await ensureEditable();
+        await reloadView(next.bytes, false);
+      }
       setPage(1);
       setSel([]);
       setFileKey((k) => k + 1);
@@ -267,7 +296,7 @@ export default function App() {
     } finally {
       setBusy(null);
     }
-  }, [confirm, reloadView]);
+  }, [confirm, reloadView, ensureEditable]);
 
   const doOpen = useCallback(async () => {
     try {
@@ -288,12 +317,15 @@ export default function App() {
     const cur = sess.current;
     if (!cur || busy) return;
     try {
-      let bytes = cur.bytes;
-      if (cur.password) {
-        const r = await confirm({ title: 'Dokument je chránený heslom', text: 'Uložiť dokument s tým istým heslom (AES-256)?', ok: 'Uložiť s heslom', extra: 'Uložiť bez hesla' });
-        if (r === 'cancel') return;
+      await commitForms();
+      let bytes = sess.current!.bytes;
+      if (cur.protect) {
+        if ((await verifySignatures(bytes)).length > 0) {
+          setError('Dokument s digitálnym podpisom nemožno uložiť s heslom, pretože šifrovanie by podpis zneplatnilo. Odstráňte ochranu v režime Ochrana.');
+          return;
+        }
         setBusy('Ukladám…');
-        if (r === 'ok') bytes = await encrypt(bytes, cur.password, cur.password);
+        bytes = await encrypt(bytes, cur.protect.user, cur.protect.owner, { print: cur.protect.print, copy: cur.protect.copy, modify: cur.protect.modify });
       }
       const base = cur.name.replace(/\.pdf$/i, '');
       let path = asNew ? undefined : cur.path;
@@ -316,7 +348,7 @@ export default function App() {
     } finally {
       setBusy(null);
     }
-  }, [busy, confirm]);
+  }, [busy, confirm, commitForms]);
 
   useEffect(() => {
     if (!info) return;
@@ -452,6 +484,161 @@ export default function App() {
     if (r?.text.trim()) await apply('Úprava poznámky', (b) => setAnnotationText(b, a.obj, r.text));
   };
 
+  /* ------- formuláre, podpisy, ochrana, export ------- */
+  const placingRef = useRef<Pending | null>(null);
+  placingRef.current = placing;
+  const [hasSigs, setHasSigs] = useState(false);
+
+  useEffect(() => {
+    let dead = false;
+    setHasForm(false);
+    if (!doc) return;
+    (async () => {
+      for (let n = 1; n <= Math.min(doc.numPages, 300) && !dead; n++) {
+        const list = (await (await doc.getPage(n)).getAnnotations()) as { subtype: string; fieldType?: string }[];
+        if (list.some((x) => x.subtype === 'Widget' && x.fieldType && x.fieldType !== 'Sig')) {
+          if (!dead) setHasForm(true);
+          return;
+        }
+      }
+    })().catch(() => {});
+    return () => { dead = true; };
+  }, [doc, rev]);
+
+  placeRef.current = (kind, pg, rect) => {
+    if (kind !== 'place') {
+      void apply('Pridanie poľa formulára', (b) => addField(b, { kind: kind === 'ftext' ? 'text' : 'check', page: pg, rect }));
+      return;
+    }
+    const pend = placingRef.current;
+    if (!pend) return;
+    setPlacing(null);
+    setTool('select');
+    if (pend.kind === 'image') {
+      void apply('Vloženie podpisu', (b) => placeImage(b, { page: pg, rect, image: pend.data, mime: pend.mime }));
+    } else {
+      void runCertSign(pend.p, { page: pg, rect });
+    }
+  };
+
+  const runCertSign = async (p: CertSignParams, visible?: { page: number; rect: [number, number, number, number] }) => {
+    if (sess.current?.protect) {
+      setError('Dokument má nastavené heslo. Podpis certifikátom treba urobiť bez ochrany heslom (šifrovanie po podpise by podpis zneplatnilo). Ochranu odstráňte v režime Ochrana.');
+      return;
+    }
+    const ok = await apply('Digitálny podpis', (b) => signPdf(b, { p12: p.p12, password: p.password, reason: p.reason, location: p.location, contact: p.contact, visible }));
+    if (ok) setInfo('Dokument je podpísaný. Uložte ho a už ho nemeňte, inak sa podpis zneplatní.');
+  };
+
+  const startCertSign = async (p: CertSignParams) => {
+    setDlg(null);
+    if (p.visible) {
+      setPlacing({ kind: 'cert', p });
+      chooseTool('place');
+    } else await runCertSign(p);
+  };
+
+  const openCert = async () => {
+    setBusy('Pripravujem…');
+    try {
+      await ensureEditable();
+      setHasSigs((await verifySignatures(sess.current!.bytes)).length > 0);
+      setDlg({ k: 'cert' });
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const showSigs = async () => {
+    const cur = sess.current;
+    if (!cur) return;
+    setBusy('Overujem podpisy…');
+    try {
+      await ensureEditable();
+      await commitForms();
+      setDlg({ k: 'sigs', list: await verifySignatures(sess.current!.bytes) });
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const pickSignatureImage = async () => {
+    try {
+      const f = (await pickFiles({ label: 'Obrázok podpisu', extensions: ['png', 'jpg', 'jpeg'], multiple: false }))[0];
+      if (!f) return;
+      const png = f.name.toLowerCase().endsWith('.png');
+      setPlacing({ kind: 'image', data: f.data, mime: png ? 'image/png' : 'image/jpeg' });
+      chooseTool('place');
+    } catch (e) {
+      setError(friendly(e));
+    }
+  };
+
+  const doFlatten = async () => {
+    const r = await confirm({ title: 'Zploštiť formulár?', text: 'Vyplnené hodnoty sa stanú pevnou súčasťou strán a polia už nebude možné upravovať. Zmenu môžete vrátiť tlačidlom Späť.', ok: 'Zploštiť' });
+    if (r === 'ok') await apply('Zploštenie formulára', flattenForm);
+  };
+  const doClearForm = async () => {
+    const r = await confirm({ title: 'Vymazať údaje vo formulári?', text: 'Všetky vyplnené hodnoty polí sa vymažú. Zmenu môžete vrátiť tlačidlom Späť.', ok: 'Vymazať', danger: true });
+    if (r === 'ok') await apply('Vymazanie formulára', clearForm);
+  };
+
+  const applyProtect = async (p: Protect | null) => {
+    setDlg(null);
+    const cur = sess.current;
+    if (!cur) return;
+    await commitForms();
+    if (p && (await verifySignatures(cur.bytes)).length > 0) {
+      setError('Dokument obsahuje digitálny podpis. Heslo by podpis zneplatnilo, preto ho nemožno nastaviť.');
+      return;
+    }
+    cur.push(cur.bytes, p ? 'Nastavenie hesla' : 'Odstránenie ochrany', p);
+    setRev((v) => v + 1);
+    setInfo(p ? 'Ochrana heslom sa použije pri uložení.' : 'Ochrana heslom sa pri uložení odstráni.');
+  };
+
+  const doExport = async (o: ExportParams) => {
+    setDlg(null);
+    const d = ctl.current?.doc;
+    const cur = sess.current;
+    if (!d || !cur) return;
+    setBusy('Exportujem obrázky…');
+    try {
+      await commitForms();
+      const dd = ctl.current!.doc!;
+      const base = cur.name.replace(/\.pdf$/i, '');
+      const files: { name: string; data: Uint8Array }[] = [];
+      for (const n of o.pages) {
+        setBusy(`Exportujem obrázky… ${files.length + 1} / ${o.pages.length}`);
+        const page = await dd.getPage(n);
+        const vp = page.getViewport({ scale: o.dpi / 72 });
+        if (vp.width > 16000 || vp.height > 16000) throw new Error(`Strana ${n} je pri ${o.dpi} DPI príliš veľká. Zvoľte nižšie rozlíšenie.`);
+        const cv = document.createElement('canvas');
+        cv.width = Math.ceil(vp.width);
+        cv.height = Math.ceil(vp.height);
+        const g = cv.getContext('2d')!;
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, cv.width, cv.height);
+        await page.render({ canvas: cv, canvasContext: g, viewport: vp }).promise;
+        const blob: Blob = await new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('Obrázok sa nepodarilo vytvoriť.'))), o.format === 'png' ? 'image/png' : 'image/jpeg', 0.92));
+        files.push({ name: `${base}_strana_${String(n).padStart(3, '0')}.${o.format === 'png' ? 'png' : 'jpg'}`, data: new Uint8Array(await blob.arrayBuffer()) });
+        cv.width = cv.height = 0;
+      }
+      if (files.length === 1) {
+        const r = await saveFile(files[0].name, files[0].data, { mime: o.format === 'png' ? 'image/png' : 'image/jpeg', ext: o.format === 'png' ? 'png' : 'jpg', label: 'Obrázok' });
+        if (r) setInfo(`Uložené: ${r.name}`);
+      } else if (await saveFiles(files, `${base}_obrazky.zip`)) setInfo(`Uložených obrázkov: ${files.length}`);
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   /* ------- klávesové skratky ------- */
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -512,7 +699,9 @@ export default function App() {
 
   const chooseTool = (t: Tool) => { setTool(t); setColor(DEFAULT_COLOR[t]); };
   const chooseMode = (m: Mode) => {
+    void commitForms().catch((e) => setError(friendly(e)));
     setMode(m);
+    setPlacing(null);
     if (m === 'comment') chooseTool('hl'); else setTool('select');
     if (m === 'pages') setSel([page]);
   };
@@ -532,12 +721,13 @@ export default function App() {
   );
   const hint: Record<Tool, string> = {
     select: 'Vyberte nástroj.', hl: 'Označte text myšou.', ul: 'Označte text myšou.', st: 'Označte text myšou.',
+    ftext: 'Ťahajte obdĺžnik pre textové pole formulára.', fcheck: 'Kliknite na miesto zaškrtávacieho poľa.', place: 'Kliknite alebo ťahajte obdĺžnik na umiestnenie.',
     ink: 'Ťahajte myšou po strane.', note: 'Kliknite na miesto poznámky.', freetext: 'Ťahajte obdĺžnik pre textové pole.',
   };
 
   return (
     <div
-      className={'app' + (darkPages ? ' dark-pages' : '')}
+      className={'app' + (darkPages ? ' dark-pages' : '') + (hlFields ? ' hlfields' : '')}
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
       onDragLeave={(e) => e.currentTarget === e.target && setDragging(false)}
       onDrop={onDrop}
@@ -609,7 +799,41 @@ export default function App() {
             <button className="btn" disabled={!!busy} onClick={openMerge}>Zlúčiť PDF…</button>
             <button className="btn" disabled={!!busy} onClick={openSplit}>Rozdeliť…</button>
             <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'extract' })}>Extrahovať…</button>
+            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'export' })}>Exportovať obrázky…</button>
             <span className="hint">{sel.length ? `Vybrané strany: ${sel.length}` : 'Vyberte strany (Ctrl/⌘ a Shift pre viac), ťahaním meníte poradie.'}</span>
+          </>
+        )}
+        {mode === 'forms' && (
+          <>
+            {hasForm ? <span>Kliknite do polí a vyplňte ich.</span> : <span>Dokument zatiaľ nemá vyplniteľné polia.</span>}
+            <span className="sep" />
+            <button className={'btn' + (hlFields ? ' on' : '')} aria-pressed={hlFields} onClick={() => setHlFields(!hlFields)}>Zvýrazniť polia</button>
+            {toolBtn('ftext', 'Pridať textové pole')}{toolBtn('fcheck', 'Pridať zaškrtávacie pole')}
+            <span className="sep" />
+            <button className="btn" disabled={!hasForm || !!busy} onClick={doClearForm}>Vymazať údaje</button>
+            <button className="btn" disabled={!hasForm || !!busy} onClick={doFlatten}>Zploštiť formulár</button>
+            {(tool === 'ftext' || tool === 'fcheck') && <span className="hint">{hint[tool]}</span>}
+          </>
+        )}
+        {mode === 'sign' && (
+          <>
+            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'draw' })}>Nakresliť podpis…</button>
+            <button className="btn" disabled={!!busy} onClick={pickSignatureImage}>Vložiť obrázok podpisu…</button>
+            <span className="sep" />
+            <button className="btn pri" disabled={!!busy} onClick={openCert}>Podpísať certifikátom…</button>
+            <button className="btn" disabled={!!busy} onClick={showSigs}>Overiť podpisy</button>
+            {placing && (
+              <>
+                <span className="hint">{hint.place}</span>
+                <button className="btn" onClick={() => { setPlacing(null); setTool('select'); }}>Zrušiť umiestnenie</button>
+              </>
+            )}
+          </>
+        )}
+        {mode === 'protect' && (
+          <>
+            <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'protect' })}>{s?.protect ? 'Zmeniť ochranu…' : 'Nastaviť heslo…'}</button>
+            <span className="hint">{s?.protect ? 'Dokument sa uloží chránený heslom (AES-256).' : 'Dokument nie je chránený heslom.'}</span>
           </>
         )}
         {mode === 'view' && null}
@@ -662,7 +886,7 @@ export default function App() {
         )}
         <div className="stage">
           <div
-            className={`scroll tool-${mode === 'comment' ? tool : 'select'}`}
+            className={`scroll tool-${tool}`}
             ref={scrollRef}
             tabIndex={0}
             aria-label="Zobrazenie dokumentu"
@@ -699,6 +923,28 @@ export default function App() {
                 onEdit={editAnnot}
               />
             )}
+            {mode === 'forms' && (
+              <>
+                <h4>Formuláre</h4>
+                <p>Vyplnené hodnoty sa zapíšu do dokumentu pri uložení alebo pri zmene režimu. Polia sa dajú pridať ťahaním obdĺžnika na strane.</p>
+                <p>Zploštením sa hodnoty zlúčia so stranou a polia zaniknú.</p>
+              </>
+            )}
+            {mode === 'sign' && (
+              <>
+                <h4>Podpis</h4>
+                <p><b>Vizuálny podpis</b> je obrázok na strane. Nemá právnu váhu elektronického podpisu, iba ukazuje podpis.</p>
+                <p><b>Podpis certifikátom</b> (.p12 / .pfx) vloží do dokumentu kryptografický podpis, ktorý odhalí akúkoľvek následnú zmenu.</p>
+                <p>Po digitálnom podpise dokument už nemeňte.</p>
+              </>
+            )}
+            {mode === 'protect' && (
+              <>
+                <h4>Ochrana</h4>
+                <p>Heslo na otvorenie chráni obsah dokumentu šifrovaním AES-256. Ochrana sa použije pri uložení.</p>
+                <p>Dokument s digitálnym podpisom nemožno chrániť heslom (šifrovanie by podpis zneplatnilo).</p>
+              </>
+            )}
             {mode === 'pages' && (
               <>
                 <h4>Správa strán</h4>
@@ -731,6 +977,11 @@ export default function App() {
       {dlg?.k === 'merge' && s && (
         <MergeDialog currentName={s.name} currentBytes={s.bytes} askPassword={askPassword} onClose={() => setDlg(null)} onMerge={doMerge} />
       )}
+      {dlg?.k === 'draw' && <SignDrawDialog onClose={() => setDlg(null)} onDone={(png) => { setDlg(null); setPlacing({ kind: 'image', data: png, mime: 'image/png' }); chooseTool('place'); }} />}
+      {dlg?.k === 'cert' && <CertSignDialog hasSignatures={hasSigs} onClose={() => setDlg(null)} onSign={startCertSign} />}
+      {dlg?.k === 'sigs' && <SigListDialog list={dlg.list} onClose={() => setDlg(null)} />}
+      {dlg?.k === 'protect' && <ProtectDialog current={s?.protect} onClose={() => setDlg(null)} onApply={applyProtect} />}
+      {dlg?.k === 'export' && <ExportImagesDialog total={pages} current={page} onClose={() => setDlg(null)} onExport={doExport} />}
       {dlg?.k === 'split' && <SplitDialog total={pages} bookmarkStarts={dlg.starts} onClose={() => setDlg(null)} onSplit={doSplit} />}
       {dlg?.k === 'extract' && <ExtractDialog total={pages} initial={sel.length ? sel.join(',') : String(page)} onClose={() => setDlg(null)} onExtract={doExtract} />}
     </div>

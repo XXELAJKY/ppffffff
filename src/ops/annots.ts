@@ -152,7 +152,7 @@ export async function addAnnotations(bytes: Uint8Array, list: NewAnnot[]): Promi
     const ref = doc.context.register(dict);
     page.node.addAnnot(ref);
   }
-  return doc.save({ useObjectStreams: false });
+  return doc.save({ useObjectStreams: false, updateFieldAppearances: false });
 }
 
 function annotsOf(_doc: PDFDocument, page: PDFPage): PDFArray | undefined {
@@ -174,7 +174,7 @@ export async function removeAnnotation(bytes: Uint8Array, objectNumber: number):
       }
     }
   }
-  return doc.save({ useObjectStreams: false });
+  return doc.save({ useObjectStreams: false, updateFieldAppearances: false });
 }
 
 /** Zmení text poznámky (anotácia typu Text). */
@@ -185,6 +185,6 @@ export async function setAnnotationText(bytes: Uint8Array, objectNumber: number,
     d.set(PDFName.of('Contents'), PDFHexString.fromText(text));
     d.set(PDFName.of('M'), PDFHexString.fromText(pdfDate()));
   }
-  return doc.save({ useObjectStreams: false });
+  return doc.save({ useObjectStreams: false, updateFieldAppearances: false });
 }
 

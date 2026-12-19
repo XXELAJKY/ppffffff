@@ -28,7 +28,7 @@ export async function insertBlank(bytes: Uint8Array, after: number): Promise<Uin
   const refIdx = Math.min(Math.max(after, 1), doc.getPageCount()) - 1;
   const { width, height } = doc.getPage(refIdx).getSize();
   doc.insertPage(after, [width, height]);
-  return doc.save({ useObjectStreams: false });
+  return doc.save({ useObjectStreams: false, updateFieldAppearances: false });
 }
 
 export interface MergeItem {

@@ -96,3 +96,14 @@ Každá verzia je označená značkou (`v0.1.0` = etapa 0) a zodpovedá jednému
 - **Anotácie:** zvýraznenie, podčiarknutie, prečiarknutie, kreslenie, poznámka, textové pole (s diakritikou). Zoznam v paneli Komentáre, úprava a mazanie.
 - **Späť / Znova** (Ctrl+Z, Ctrl+Y), **Uložiť / Uložiť ako** (Ctrl+S), ochrana pred stratou neuložených zmien, zachovanie hesla pri uložení.
 - Testy: `python3 tests/e2e_v02.py` (potrebuje `vite preview` na porte 4173, playwright, pypdf, poppler).
+
+## Verzia 0.3.0 – etapa 2: formuláre, podpisy, ochrana, export
+
+- **Formuláre:** vyplnenie textových polí, zaškrtávacích políčok a zoznamov; pridanie vlastných textových a zaškrtávacích polí; vymazanie údajov; zploštenie formulára. Zvýraznenie polí.
+- **Vizuálny podpis:** nakreslený myšou/perom alebo obrázok (PNG/JPG), umiestnenie na stranu.
+- **Digitálny podpis certifikátom** (.p12 / .pfx, PKCS#7 detached, SHA-256, `adbe.pkcs7.detached`), viditeľný aj neviditeľný, dôvod, miesto a kontakt. Overenie podpisov (neporušenosť dokumentu a platnosť podpisu).
+  - Neimplementované: podpis z úložiska certifikátov systému, z čipovej karty a občianskeho preukazu (PKCS#11), časová pečiatka (TSA), kontrola dôveryhodnosti reťazca a zrušenia certifikátu.
+  - Dokument sa pri podpise prepisuje celý (nie inkrementálne). Ďalší podpis alebo akákoľvek úprava po podpise predchádzajúci podpis zneplatní.
+- **Ochrana heslom:** AES-256, heslo na otvorenie, heslo vlastníka a obmedzenia (tlač, kopírovanie, úpravy), odstránenie ochrany. Dokument s digitálnym podpisom sa nedá chrániť heslom.
+- **Export strán ako obrázky** (PNG/JPG, 72–600 DPI) do ZIP.
+- Testy: `python3 tests/e2e_v03.py` (okrem pytest knižníc potrebuje pyhanko, poppler a skúšobný certifikát `cert.p12` s heslom `heslo` a `cert.pem`).
