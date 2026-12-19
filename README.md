@@ -107,3 +107,12 @@ Každá verzia je označená značkou (`v0.1.0` = etapa 0) a zodpovedá jednému
 - **Ochrana heslom:** AES-256, heslo na otvorenie, heslo vlastníka a obmedzenia (tlač, kopírovanie, úpravy), odstránenie ochrany. Dokument s digitálnym podpisom sa nedá chrániť heslom.
 - **Export strán ako obrázky** (PNG/JPG, 72–600 DPI) do ZIP.
 - Testy: `python3 tests/e2e_v03.py` (okrem pytest knižníc potrebuje pyhanko, poppler a skúšobný certifikát `cert.p12` s heslom `heslo` a `cert.pem`).
+
+## Verzia 0.4.0 – etapa 3: OCR, redakcia, porovnanie, optimalizácia
+
+- **OCR** (Tesseract, úplne offline, jazyky slovenčina, čeština, angličtina): do skenovaných strán sa pridá neviditeľná textová vrstva. Dá sa v nich hľadať a kopírovať text.
+- **Redakcia (trvalé zakrytie):** oblasť sa označí myšou alebo sa nájde text. Označené miesta sa zobrazia na kontrolu. Po použití sa strana s označením premení na obrázok so zamaznými miestami, pôvodný obsah (text, vektory, anotácie, polia) sa z dokumentu odstráni a súbor sa prepíše bez nepoužitých objektov. Voliteľne sa odstránia metadáta a po zakrytí sa obnoví text cez OCR.
+  - Upozornenie: strany s redakciou sa stanú obrázkami (väčší súbor, text je len vďaka OCR). Záložky, názvy príloh a obsah iných strán sa neupravujú, skontrolujte ich ručne.
+- **Porovnanie dvoch PDF:** rozdiely v texte (pridané a odstránené slová) a vzhľade po stranách, so zvýraznením.
+- **Zmenšenie veľkosti** (bezstratné prepísanie štruktúry a kompresie) a **odstránenie metadát**.
+- Testy: `python3 tests/e2e_v04.py`.

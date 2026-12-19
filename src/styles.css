@@ -131,3 +131,14 @@ button{cursor:pointer}
 /* polia formulára */
 .hlfields .annotationLayer .textWidgetAnnotation :is(input,textarea),.hlfields .annotationLayer .choiceWidgetAnnotation select,.hlfields .annotationLayer .buttonWidgetAnnotation:is(.checkBox,.radioButton) input{background:rgba(255,213,79,.35)!important}
 .tool-ftext .page,.tool-fcheck .page,.tool-place .page{cursor:crosshair;touch-action:none;user-select:none}
+.redmark{position:absolute;background:rgba(0,0,0,.55);outline:2px solid #d00;z-index:7;pointer-events:none}
+.tool-redact .page{cursor:crosshair;touch-action:none;user-select:none}
+.tool-redact .ftprev{border-color:#d00;background:rgba(0,0,0,.35)}
+.cmp{display:flex;gap:14px;align-items:flex-start}
+.cmplist{list-style:none;margin:0;padding:0;width:210px;max-height:420px;overflow:auto;flex:none}
+.cmplist .lnk.on{font-weight:700;text-decoration:none}
+.cmpview{flex:1;min-width:0}
+.cmpcv{width:100%;max-height:420px;object-fit:contain;border:1px solid var(--line);background:#fff}
+.cmptxt{font-size:12px;max-height:120px;overflow:auto;margin-top:8px}
+.modal:has(.cmp){width:min(920px,94vw)}
+.busyov{flex-direction:column;gap:12px}

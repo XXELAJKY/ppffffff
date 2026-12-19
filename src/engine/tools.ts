@@ -1,7 +1,7 @@
 import type { PdfController } from './controller';
 import type { NewAnnot, RGB } from '../ops/annots';
 
-export type Tool = 'select' | 'hl' | 'ul' | 'st' | 'ink' | 'note' | 'freetext' | 'ftext' | 'fcheck' | 'place';
+export type Tool = 'select' | 'hl' | 'ul' | 'st' | 'ink' | 'note' | 'freetext' | 'ftext' | 'fcheck' | 'place' | 'redact';
 
 export interface ToolHost {
   tool(): Tool;
@@ -12,7 +12,7 @@ export interface ToolHost {
   askText(kind: 'note' | 'freetext'): Promise<{ text: string; size: number } | null>;
   emit(list: NewAnnot[], label: string): void;
   /** Umiestnenie poľa formulára alebo podpisu: obdĺžnik v súradniciach PDF. */
-  place(kind: 'ftext' | 'fcheck' | 'place', page: number, rect: [number, number, number, number]): void;
+  place(kind: 'ftext' | 'fcheck' | 'place' | 'redact', page: number, rect: [number, number, number, number]): void;
 }
 
 interface PageHit {
@@ -104,7 +104,7 @@ export class ToolLayer {
 
   private down = (e: PointerEvent) => {
     const t = this.host.tool();
-    if (t !== 'ink' && t !== 'note' && t !== 'freetext' && t !== 'ftext' && t !== 'fcheck' && t !== 'place') return;
+    if (t !== 'ink' && t !== 'note' && t !== 'freetext' && t !== 'ftext' && t !== 'fcheck' && t !== 'place' && t !== 'redact') return;
     if (e.button !== 0) return;
     const hit = this.pageAt(e.target);
     if (!hit) return;
@@ -124,7 +124,7 @@ export class ToolLayer {
       hit.el.appendChild(svg);
       this.drag.svg = svg;
       this.drag.line = line;
-    } else if (t === 'freetext' || t === 'ftext' || t === 'fcheck' || t === 'place') {
+    } else if (t === 'freetext' || t === 'ftext' || t === 'fcheck' || t === 'place' || t === 'redact') {
       const box = document.createElement('div');
       box.className = 'ftprev';
       hit.el.appendChild(box);
@@ -170,10 +170,11 @@ export class ToolLayer {
       const [x, y] = this.toPdf(d.hit, d.start[0], d.start[1]);
       const r = await this.host.askText('note');
       if (r?.text.trim()) this.host.emit([{ type: 'note', page: n - 1, x, y, text: r.text, color, author }], 'Poznámka');
-    } else if (t === 'ftext' || t === 'fcheck' || t === 'place') {
+    } else if (t === 'ftext' || t === 'fcheck' || t === 'place' || t === 'redact') {
       const [x1, y1] = d.start;
       let [x2, y2] = end;
-      const dflt: Record<string, [number, number]> = { ftext: [150, 22], fcheck: [16, 16], place: [180, 60] };
+      if (t === 'redact' && (Math.abs(x2 - x1) < 6 || Math.abs(y2 - y1) < 6)) return;
+      const dflt: Record<string, [number, number]> = { ftext: [150, 22], fcheck: [16, 16], place: [180, 60], redact: [0, 0] };
       const sc = this.ctl.pageView(n).viewport.scale;
       if (Math.abs(x2 - x1) < 10 || Math.abs(y2 - y1) < 8) {
         x2 = x1 + dflt[t][0] * sc;

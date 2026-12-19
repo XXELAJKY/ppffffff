@@ -145,3 +145,30 @@ export class PdfController {
     if (this.doc) this.viewer.currentPageNumber = Math.max(1, Math.min(this.doc.numPages, page));
   }
 }
+
+/** Otvorí pomocný dokument bez zobrazenia (napr. na porovnanie). Zdrojový prúd sa kopíruje. */
+export async function openAux(data: Uint8Array, askPassword: PasswordAsker): Promise<{ doc: PDFDocumentProxy; destroy: () => Promise<void> }> {
+  const task = pdfjs.getDocument({
+    data: data.slice(),
+    cMapUrl: assets('cmaps/'),
+    cMapPacked: true,
+    standardFontDataUrl: assets('standard_fonts/'),
+    iccUrl: assets('iccs/'),
+    wasmUrl: assets('wasm/'),
+  });
+  task.onPassword = async (update: (pw: string) => void, reason: number) => {
+    const pw = await askPassword(reason === 2);
+    if (pw === null) {
+      void task.destroy();
+      return;
+    }
+    update(pw);
+  };
+  try {
+    const doc = await task.promise;
+    return { doc, destroy: () => task.destroy() };
+  } catch (e) {
+    if (e instanceof Error && e.name === 'PasswordException') throw new PasswordCancelled();
+    throw e;
+  }
+}

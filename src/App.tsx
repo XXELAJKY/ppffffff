@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { PasswordCancelled, PdfController } from './engine/controller';
+import { openAux, PasswordCancelled, PdfController } from './engine/controller';
 import { clearPrintRoot, printDocument } from './engine/print';
 import { ToolLayer, type Tool, type ToolHost } from './engine/tools';
 import { listenExternalOpen, pickFiles, pickPdf, readFile, saveFile, saveFiles, type PickedFile } from './platform';
 import { Session, type Protect } from './session';
 import { addAnnotations, removeAnnotation, setAnnotationText, type NewAnnot, type RGB } from './ops/annots';
-import { decrypt, encrypt, isEncrypted } from './ops/qpdf';
+import { decrypt, encrypt, isEncrypted, optimize } from './ops/qpdf';
+import { OCR_LANGS, ocrPdf } from './ops/ocr';
+import { findMarks, redact, type Mark } from './ops/redact';
+import { parseRanges } from './ops/ranges';
+import { CompareDialog, FindMarksDialog, OcrDialog, RedactApplyDialog, type OcrParams, type RedactParams } from './components/Dialogs3';
+import { PDFDocument, PDFName } from 'pdf-lib';
 import { addField, clearForm, flattenForm } from './ops/forms';
 import { placeImage, signPdf, verifySignatures, type SigStatus } from './ops/sign';
 import { CertSignDialog, ExportImagesDialog, ProtectDialog, SigListDialog, SignDrawDialog, type CertSignParams, type ExportParams } from './components/Dialogs2';
@@ -23,7 +28,7 @@ void _g;
 
 type Side = 'th' | 'bm' | null;
 type Theme = 'light' | 'dark';
-type Mode = 'view' | 'comment' | 'pages' | 'forms' | 'sign' | 'protect';
+type Mode = 'view' | 'comment' | 'pages' | 'forms' | 'sign' | 'protect' | 'redact' | 'ocr' | 'tools';
 
 const ZOOMS: [string, string][] = [
   ['page-width', 'Na šírku'],
@@ -39,7 +44,9 @@ const MODES: [string, Mode | '', string?][] = [
   ['Formuláre', 'forms'],
   ['Podpis', 'sign'],
   ['Ochrana', 'protect'],
-  ['OCR', '', 'etapa 3'],
+  ['Redakcia', 'redact'],
+  ['OCR', 'ocr'],
+  ['Nástroje', 'tools'],
 ];
 
 const PALETTE: [string, RGB][] = [
@@ -52,7 +59,7 @@ const PALETTE: [string, RGB][] = [
 ];
 const DEFAULT_COLOR: Record<Tool, RGB> = {
   select: PALETTE[0][1], hl: PALETTE[0][1], ul: PALETTE[4][1], st: PALETTE[4][1],
-  ink: PALETTE[4][1], note: PALETTE[0][1], freetext: PALETTE[5][1], ftext: PALETTE[5][1], fcheck: PALETTE[5][1], place: PALETTE[5][1],
+  ink: PALETTE[4][1], note: PALETTE[0][1], freetext: PALETTE[5][1], ftext: PALETTE[5][1], fcheck: PALETTE[5][1], place: PALETTE[5][1], redact: PALETTE[5][1],
 };
 const rgbCss = (c: RGB) => `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`;
 
@@ -114,10 +121,13 @@ export default function App() {
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' | 'draw' | 'cert' | 'protect' | 'export' } | { k: 'split'; starts: number[] | null } | { k: 'sigs'; list: SigStatus[] }>(null);
+  const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' | 'draw' | 'cert' | 'protect' | 'export' | 'ocr' | 'findmarks' | 'redactgo' } | { k: 'compare'; a: import('pdfjs-dist').PDFDocumentProxy; b: import('pdfjs-dist').PDFDocumentProxy; nameB: string; destroy: () => Promise<void> } | { k: 'split'; starts: number[] | null } | { k: 'sigs'; list: SigStatus[] }>(null);
   const [placing, setPlacing] = useState<Pending | null>(null);
   const [hlFields, setHlFields] = useState(true);
   const [hasForm, setHasForm] = useState(false);
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [cancellable, setCancellable] = useState(false);
+  const cancelFlag = useRef(false);
   const [req, setReq] = useState<Req | null>(null);
   const [printing, setPrinting] = useState<{ done: number; total: number } | null>(null);
   const cancelPrint = useRef(false);
@@ -208,7 +218,7 @@ export default function App() {
       void c.close();
     };
   }, []);
-  const placeRef = useRef<(kind: 'ftext' | 'fcheck' | 'place', pg: number, rect: [number, number, number, number]) => void>(() => {});
+  const placeRef = useRef<(kind: 'ftext' | 'fcheck' | 'place' | 'redact', pg: number, rect: [number, number, number, number]) => void>(() => {});
   const askTextRef = useRef(askText);
   askTextRef.current = askText;
 
@@ -506,6 +516,10 @@ export default function App() {
   }, [doc, rev]);
 
   placeRef.current = (kind, pg, rect) => {
+    if (kind === 'redact') {
+      setMarks((m) => [...m, { page: pg + 1, rect }]);
+      return;
+    }
     if (kind !== 'place') {
       void apply('Pridanie poľa formulára', (b) => addField(b, { kind: kind === 'ftext' ? 'text' : 'check', page: pg, rect }));
       return;
@@ -639,6 +653,152 @@ export default function App() {
     }
   };
 
+  /* ------- OCR, redakcia, porovnanie, optimalizácia ------- */
+  const runCancellable = async (label: string, fn: () => Promise<void>) => {
+    cancelFlag.current = false;
+    setCancellable(true);
+    try {
+      await fn();
+    } finally {
+      setCancellable(false);
+    }
+    void label;
+  };
+
+  const doOcr = async (o: OcrParams) => {
+    setDlg(null);
+    const total = pages;
+    let list: number[];
+    try {
+      list = o.scope === 'all' ? Array.from({ length: total }, (_, i) => i + 1) : o.scope === 'cur' ? [page] : parseRanges(o.range, total);
+    } catch (e) {
+      return setError(friendly(e));
+    }
+    await runCancellable('OCR', async () => {
+      const ok = await apply('Rozpoznávam text…', async (b) => {
+        await commitRef.current();
+        const d = ctl.current!.doc!;
+        const r = await ocrPdf(d, sess.current!.bytes, list, o.lang, o.dpi, (done, tot, info) => setBusy(`Rozpoznávanie textu: ${done} / ${tot} · ${info}`), () => cancelFlag.current);
+        setInfo(`Rozpoznaných slov: ${r.words}` + (r.skipped ? `, vynechaných znakov mimo písma: ${r.skipped}` : ''));
+        void b;
+        return r.bytes;
+      });
+      if (!ok && cancelFlag.current) setInfo('Rozpoznávanie bolo zrušené.');
+    });
+  };
+
+  const doFindMarks = async (q: string, cs: boolean) => {
+    setDlg(null);
+    const d = ctl.current?.doc;
+    if (!d) return;
+    setBusy('Hľadám text…');
+    try {
+      const found = await findMarks(d, q, cs, (n) => setBusy(`Hľadám text… strana ${n} / ${d.numPages}`));
+      setMarks((m) => [...m, ...found]);
+      setInfo(found.length ? `Označených výskytov: ${found.length}. Skontrolujte ich.` : 'Text sa nenašiel. Ak ide o skenovaný dokument, najprv použite OCR.');
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const doRedact = async (o: RedactParams) => {
+    setDlg(null);
+    const list = marks;
+    await runCancellable('Redakcia', async () => {
+      const ok = await apply('Redakcia', async () => {
+        await commitRef.current();
+        const cur = sess.current!;
+        let out = await redact(ctl.current!.doc!, cur.bytes, list, { dpi: o.dpi, stripMetadata: o.stripMetadata }, (d, t) => setBusy(`Zakrývam obsah: strana ${d} / ${t}`));
+        if (o.ocr) {
+          setBusy('Obnovujem text (OCR)…');
+          const tmp = await openAux(out, askPassword);
+          try {
+            const affected = [...new Set(list.map((m) => m.page))].sort((a, b) => a - b);
+            out = (await ocrPdf(tmp.doc, out, affected, 'slk+eng', o.dpi >= 200 ? 200 : 150, (d, t, i) => setBusy(`OCR po redakcii: ${d} / ${t} · ${i}`), () => cancelFlag.current)).bytes;
+          } finally {
+            await tmp.destroy();
+          }
+        }
+        return out;
+      });
+      if (ok) {
+        setMarks([]);
+        setInfo('Označený obsah bol natrvalo zakrytý. Uložte dokument.');
+      }
+    });
+  };
+
+  const doCompare = async () => {
+    const cur = sess.current;
+    if (!cur) return;
+    try {
+      const f = await pickPdf();
+      if (!f) return;
+      setBusy('Pripravujem porovnanie…');
+      await commitForms();
+      const b = await openAux(f.data, askPassword);
+      const a = ctl.current!.doc!;
+      setDlg({ k: 'compare', a, b: b.doc, nameB: f.name, destroy: b.destroy });
+    } catch (e) {
+      if (!(e instanceof PasswordCancelled)) setError(friendly(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const doOptimize = async () => {
+    const r = await apply('Optimalizácia veľkosti', async (b) => {
+      const o = await optimize(b);
+      if (o.length >= b.length) {
+        setInfo('Dokument je už dostatočne úsporný, nezmenil sa.');
+        return b;
+      }
+      setInfo(`Veľkosť zmenšená z ${(b.length / 1024).toFixed(0)} kB na ${(o.length / 1024).toFixed(0)} kB (${Math.round((1 - o.length / b.length) * 100)} %).`);
+      return o;
+    });
+    void r;
+  };
+
+  const doStripMeta = async () => {
+    const r = await confirm({ title: 'Odstrániť metadáta?', text: 'Odstránia sa názov, autor, predmet, kľúčové slová, program, ktorý dokument vytvoril, a metadáta XMP. Zmenu môžete vrátiť tlačidlom Späť.', ok: 'Odstrániť' });
+    if (r !== 'ok') return;
+    await apply('Odstránenie metadát', async (b) => {
+      const d = await PDFDocument.load(b, { updateMetadata: false });
+      d.setTitle(''); d.setAuthor(''); d.setSubject(''); d.setKeywords([]); d.setCreator(''); d.setProducer('Via.Imagia PDF ProViewer');
+      d.catalog.delete(PDFName.of('Metadata'));
+      return d.save({ useObjectStreams: false, updateFieldAppearances: false });
+    });
+  };
+
+  /* ------- vyznačené oblasti na stranách ------- */
+  useEffect(() => {
+    const c = ctl.current;
+    if (!c || !doc) return;
+    const draw = () => {
+      c.viewer.container.querySelectorAll('.redmark').forEach((e) => e.remove());
+      for (const m of marks) {
+        const pv = c.pageView(m.page);
+        if (!pv?.viewport) continue;
+        const [x1, y1] = pv.viewport.convertToViewportPoint(m.rect[0], m.rect[1]);
+        const [x2, y2] = pv.viewport.convertToViewportPoint(m.rect[2], m.rect[3]);
+        const d = document.createElement('div');
+        d.className = 'redmark';
+        Object.assign(d.style, { left: Math.min(x1, x2) + 'px', top: Math.min(y1, y2) + 'px', width: Math.abs(x2 - x1) + 'px', height: Math.abs(y2 - y1) + 'px' });
+        pv.div.appendChild(d);
+      }
+    };
+    draw();
+    c.eventBus.on('pagerendered', draw);
+    c.eventBus.on('scalechanging', draw);
+    return () => {
+      c.eventBus.off('pagerendered', draw);
+      c.eventBus.off('scalechanging', draw);
+    };
+  }, [marks, doc, rev]);
+  useEffect(() => { setMarks([]); }, [fileKey]);
+
   /* ------- klávesové skratky ------- */
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -721,6 +881,7 @@ export default function App() {
   );
   const hint: Record<Tool, string> = {
     select: 'Vyberte nástroj.', hl: 'Označte text myšou.', ul: 'Označte text myšou.', st: 'Označte text myšou.',
+    redact: 'Ťahajte obdĺžnik cez obsah, ktorý sa má zakryť.',
     ftext: 'Ťahajte obdĺžnik pre textové pole formulára.', fcheck: 'Kliknite na miesto zaškrtávacieho poľa.', place: 'Kliknite alebo ťahajte obdĺžnik na umiestnenie.',
     ink: 'Ťahajte myšou po strane.', note: 'Kliknite na miesto poznámky.', freetext: 'Ťahajte obdĺžnik pre textové pole.',
   };
@@ -836,6 +997,30 @@ export default function App() {
             <span className="hint">{s?.protect ? 'Dokument sa uloží chránený heslom (AES-256).' : 'Dokument nie je chránený heslom.'}</span>
           </>
         )}
+        {mode === 'redact' && (
+          <>
+            {toolBtn('redact', 'Označiť oblasť')}
+            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'findmarks' })}>Nájsť a označiť text…</button>
+            <button className="btn" disabled={!marks.length} onClick={() => setMarks([])}>Zrušiť označenia</button>
+            <span className="sep" />
+            <button className="btn dngbtn" disabled={!marks.length || !!busy} onClick={() => setDlg({ k: 'redactgo' })}>Zakryť natrvalo ({marks.length})</button>
+            <span className="hint">{marks.length ? 'Označenia sa zatiaľ nepoužili.' : hint.redact}</span>
+          </>
+        )}
+        {mode === 'ocr' && (
+          <>
+            <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'ocr' })}>Rozpoznať text…</button>
+            <span className="hint">Z naskenovaných strán urobí vyhľadávateľný a kopírovateľný text.</span>
+          </>
+        )}
+        {mode === 'tools' && (
+          <>
+            <button className="btn" disabled={!!busy} onClick={doCompare}>Porovnať s iným PDF…</button>
+            <button className="btn" disabled={!!busy} onClick={doOptimize}>Zmenšiť veľkosť súboru</button>
+            <button className="btn" disabled={!!busy} onClick={doStripMeta}>Odstrániť metadáta</button>
+            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'export' })}>Exportovať obrázky…</button>
+          </>
+        )}
         {mode === 'view' && null}
         {mode !== 'pages' && (
           <>
@@ -909,7 +1094,12 @@ export default function App() {
             </div>
           )}
           {dragging && <div className="dropov">Pustite súbor a otvorí sa</div>}
-          {busy && doc && <div className="busyov" role="status" aria-live="polite">{busy}</div>}
+          {busy && doc && (
+            <div className="busyov" role="status" aria-live="polite">
+              <div>{busy}</div>
+              {cancellable && <button className="btn" onClick={() => { cancelFlag.current = true; }}>Zrušiť</button>}
+            </div>
+          )}
         </div>
         {doc && mode !== 'view' && (
           <aside className="right">
@@ -922,6 +1112,34 @@ export default function App() {
                 onDelete={delAnnot}
                 onEdit={editAnnot}
               />
+            )}
+            {mode === 'redact' && (
+              <>
+                <h4>Redakcia</h4>
+                <p>Označte oblasti myšou alebo vyhľadajte text. Po použití sa označený obsah odstráni z dokumentu natrvalo, nielen prekryje.</p>
+                {marks.length === 0 && <p className="muted">Zatiaľ nie je nič označené.</p>}
+                {marks.map((m, i) => (
+                  <div className="card" key={i}>
+                    <small>Strana {m.page}</small>
+                    <div className="ctext">{m.label ?? 'Vlastná oblasť'}</div>
+                    <div className="row"><button className="lnk" onClick={() => ctl.current?.goTo(m.page)}>Prejsť</button><button className="lnk dng" onClick={() => setMarks(marks.filter((_, k) => k !== i))}>Zmazať</button></div>
+                  </div>
+                ))}
+              </>
+            )}
+            {mode === 'ocr' && (
+              <>
+                <h4>OCR</h4>
+                <p>Rozpoznanie prebieha na vašom počítači. Podporené jazyky: slovenčina, čeština a angličtina.</p>
+                <p>Presnosť závisí od kvality skenu. Odporúča sa aspoň 200 DPI a rovné strany.</p>
+              </>
+            )}
+            {mode === 'tools' && (
+              <>
+                <h4>Nástroje</h4>
+                <p><b>Porovnanie</b> ukáže rozdiely v texte aj vzhľade po stranách.</p>
+                <p><b>Zmenšenie</b> prepíše dokument úspornejšie bez straty kvality.</p>
+              </>
             )}
             {mode === 'forms' && (
               <>
@@ -982,6 +1200,12 @@ export default function App() {
       {dlg?.k === 'sigs' && <SigListDialog list={dlg.list} onClose={() => setDlg(null)} />}
       {dlg?.k === 'protect' && <ProtectDialog current={s?.protect} onClose={() => setDlg(null)} onApply={applyProtect} />}
       {dlg?.k === 'export' && <ExportImagesDialog total={pages} current={page} onClose={() => setDlg(null)} onExport={doExport} />}
+      {dlg?.k === 'ocr' && <OcrDialog total={pages} current={page} langs={OCR_LANGS} onClose={() => setDlg(null)} onRun={doOcr} />}
+      {dlg?.k === 'findmarks' && <FindMarksDialog onClose={() => setDlg(null)} onFind={doFindMarks} />}
+      {dlg?.k === 'redactgo' && <RedactApplyDialog marks={marks.length} pages={new Set(marks.map((m) => m.page)).size} onClose={() => setDlg(null)} onApply={doRedact} />}
+      {dlg?.k === 'compare' && (
+        <CompareDialog a={dlg.a} b={dlg.b} nameA={s?.name ?? ''} nameB={dlg.nameB} onClose={() => { void dlg.destroy(); setDlg(null); }} />
+      )}
       {dlg?.k === 'split' && <SplitDialog total={pages} bookmarkStarts={dlg.starts} onClose={() => setDlg(null)} onSplit={doSplit} />}
       {dlg?.k === 'extract' && <ExtractDialog total={pages} initial={sel.length ? sel.join(',') : String(page)} onClose={() => setDlg(null)} onExtract={doExtract} />}
     </div>

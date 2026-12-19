@@ -29,4 +29,22 @@ c.acroForm.textfield(name='meno', x=130, y=732, width=250, height=22, borderStyl
 c.acroForm.checkbox(name='suhlas', x=130, y=696, size=16, borderStyle='solid', forceBorder=True)
 c.acroForm.choice(name='mesto', x=130, y=652, width=150, height=22, options=['Bratislava', 'Kosice', 'Zilina'], value='Bratislava', fieldFlags='combo', forceBorder=True)
 c.showPage(); c.setFont('Helvetica', 12); c.drawString(60, 780, 'Druha strana'); c.showPage(); c.save()
+# upravená verzia (strana 3 zmenená, chýba posledná strana) a skenovaný dokument (obrázky bez textu)
+c = canvas.Canvas(f'{out}/test2.pdf', pagesize=A4)
+for i in range(1, 12):
+    ps = landscape(A4) if i == 7 else A4
+    c.setPageSize(ps); w, h = ps
+    c.setFont('Helvetica-Bold', 22); c.drawString(60, h - 80, f'Kapitola {i}: Zmluva o dielo')
+    c.setFont('Helvetica', 12)
+    for k in range(12):
+        txt = f'Odsek {k+1}. Zhotovitel sa zavazuje vykonat dielo; zmluva nadobuda platnost podpisom (strana {i}).'
+        if i == 3 and k == 4: txt = 'Odsek 5. Objednavatel zaplati cenu diela do tridsiatich dni od prevzatia diela.'
+        c.drawString(60, h - 130 - k * 22, txt)
+    c.showPage()
+c.save()
+import subprocess
+from PIL import Image
+subprocess.run(['pdftoppm', '-r', '200', '-f', '1', '-l', '2', '-png', f'{out}/test.pdf', f'{out}/scanpg'], check=True)
+imgs = [Image.open(f).convert('RGB') for f in sorted(__import__('glob').glob(f'{out}/scanpg*.png'))]
+imgs[0].save(f'{out}/scan.pdf', save_all=True, append_images=imgs[1:], resolution=200)
 print('fixtures v', out)
