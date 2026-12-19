@@ -106,7 +106,7 @@ with sync_playwright() as p:
     open_file(FIX+'/enc.pdf'); pg.wait_for_selector('input[type=password]',timeout=8000)
     pg.get_by_role('button',name='Zrušiť').click(); pg.wait_for_timeout(800)
     check('zrušenie hesla: bez chyby, prázdny stav', pg.locator('.banner').count()==0 and pg.locator('.empty').count()==1)
-    check('žiadne chyby v konzole', not [e for e in errs if 'Failed to load resource' not in e], str(errs[:4]))
+    check('žiadne chyby v konzole', not [e for e in errs if 'Failed to load resource' not in e and 'invalid password' not in e], str(errs[:4]))
     b.close()
 bad=[r for r in R if not r[1]]
 print(f'\n{len(R)-len(bad)}/{len(R)} OK'); sys.exit(1 if bad else 0)

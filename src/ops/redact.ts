@@ -8,6 +8,14 @@ export interface Mark {
   /** obdĺžnik v súradniciach PDF: x1,y1,x2,y2 */
   rect: [number, number, number, number];
   label?: string;
+  /** údaje o pôvodnom texte (pre nahradenie): začiatok základnej čiary, veľkosť písma a šírka v bodoch */
+  x?: number;
+  y?: number;
+  size?: number;
+  width?: number;
+  angled?: boolean;
+  /** farba zakrytia, predvolene čierna */
+  fill?: string;
 }
 
 /** Nájde text vo všetkých stranách a vráti obdĺžniky na zakrytie (vždy po celých slovách, s malou rezervou). */
@@ -62,7 +70,16 @@ export async function findMarks(doc: PDFDocumentProxy, query: string, caseSensit
         const [p2x, p2y] = along(t2, 1);
         const xs = [p1x, p2x, p1x + tc2 * 1.05, p2x + tc2 * 1.05, p1x - tc2 * 0.3, p2x - tc2 * 0.3];
         const ys = [p1y, p2y, p1y + td * 1.05, p2y + td * 1.05, p1y - td * 0.3, p2y - td * 0.3];
-        res.push({ page: n, rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], label: it.str.slice(a, b) });
+        res.push({
+          page: n,
+          rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+          label: it.str.slice(a, b),
+          x: p1x - ux * m,
+          y: p1y - uy * m,
+          size: Math.hypot(tc2, td),
+          width: Math.hypot(p2x - p1x, p2y - p1y) - 2 * m,
+          angled: Math.abs(uy) > 0.01 || Math.abs(tc2) > 0.01,
+        });
       }
     }
   }
@@ -98,8 +115,8 @@ export async function redact(
     g.fillStyle = '#fff';
     g.fillRect(0, 0, cv.width, cv.height);
     await pg.render({ canvas: cv, canvasContext: g, viewport: vp }).promise;
-    g.fillStyle = '#000';
     for (const m of marks.filter((x) => x.page === n)) {
+      g.fillStyle = m.fill ?? '#000';
       const [x1, y1, x2, y2] = m.rect;
       const [ax, ay] = vp.convertToViewportPoint(x1, y1);
       const [bx, by] = vp.convertToViewportPoint(x2, y2);

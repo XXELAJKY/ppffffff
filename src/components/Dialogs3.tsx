@@ -130,3 +130,28 @@ export function CompareDialog(props: { a: PDFDocumentProxy; b: PDFDocumentProxy;
     </Modal>
   );
 }
+
+export interface ReplaceParams { find: string; repl: string; cs: boolean; scope: 'all' | 'cur'; permanent: boolean }
+export function ReplaceDialog(props: { current: number; onClose: () => void; onRun: (p: ReplaceParams) => void }) {
+  const [find, setFind] = useState('');
+  const [repl, setRepl] = useState('');
+  const [cs, setCs] = useState(false);
+  const [scope, setScope] = useState<'all' | 'cur'>('cur');
+  const [permanent, setPermanent] = useState(false);
+  return (
+    <Modal
+      title="Nájsť a nahradiť text na stranách"
+      onClose={props.onClose}
+      footer={<><button className="btn" onClick={props.onClose}>Zrušiť</button><button className="btn pri" disabled={!find} onClick={() => props.onRun({ find, repl, cs, scope, permanent })}>Pokračovať</button></>}
+    >
+      <p className="err"><b>Obmedzená úprava.</b> Program nenahrádza text priamo v pôvodnom písme. Slovo s hľadaným textom sa prekryje a napíše sa nové slovo písmom DejaVu Sans. Vzhľad sa môže mierne líšiť.</p>
+      <label className="fld small">Hľadaný text<input className="wide" value={find} onChange={(e) => setFind(e.target.value)} autoFocus /></label>
+      <label className="fld small">Nahradiť za<input className="wide" value={repl} onChange={(e) => setRepl(e.target.value)} /></label>
+      <label className="rad"><input type="checkbox" checked={cs} onChange={(e) => setCs(e.target.checked)} /> Rozlišovať veľké a malé písmená</label>
+      <label className="rad"><input type="radio" checked={scope === 'cur'} onChange={() => setScope('cur')} /> Iba aktuálna strana ({props.current})</label>
+      <label className="rad"><input type="radio" checked={scope === 'all'} onChange={() => setScope('all')} /> Celý dokument</label>
+      <label className="rad"><input type="checkbox" checked={permanent} onChange={(e) => setPermanent(e.target.checked)} /> Pôvodný text natrvalo odstrániť (strany sa premenia na obrázok)</label>
+      {!permanent && <p className="muted">Bez tejto voľby ostane pôvodný text v súbore pod bielym prekrytím a dá sa z neho skopírovať.</p>}
+    </Modal>
+  );
+}

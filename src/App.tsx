@@ -10,7 +10,8 @@ import { decrypt, encrypt, isEncrypted, optimize } from './ops/qpdf';
 import { OCR_LANGS, ocrPdf } from './ops/ocr';
 import { findMarks, redact, type Mark } from './ops/redact';
 import { parseRanges } from './ops/ranges';
-import { CompareDialog, FindMarksDialog, OcrDialog, RedactApplyDialog, type OcrParams, type RedactParams } from './components/Dialogs3';
+import { CompareDialog, FindMarksDialog, OcrDialog, RedactApplyDialog, ReplaceDialog, type OcrParams, type RedactParams, type ReplaceParams } from './components/Dialogs3';
+import { applyReplace, planReplace } from './ops/textedit';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { addField, clearForm, flattenForm } from './ops/forms';
 import { placeImage, signPdf, verifySignatures, type SigStatus } from './ops/sign';
@@ -28,7 +29,7 @@ void _g;
 
 type Side = 'th' | 'bm' | null;
 type Theme = 'light' | 'dark';
-type Mode = 'view' | 'comment' | 'pages' | 'forms' | 'sign' | 'protect' | 'redact' | 'ocr' | 'tools';
+type Mode = 'view' | 'comment' | 'pages' | 'forms' | 'sign' | 'protect' | 'redact' | 'ocr' | 'tools' | 'edit';
 
 const ZOOMS: [string, string][] = [
   ['page-width', 'Na šírku'],
@@ -44,6 +45,7 @@ const MODES: [string, Mode | '', string?][] = [
   ['Formuláre', 'forms'],
   ['Podpis', 'sign'],
   ['Ochrana', 'protect'],
+  ['Upraviť text', 'edit'],
   ['Redakcia', 'redact'],
   ['OCR', 'ocr'],
   ['Nástroje', 'tools'],
@@ -121,7 +123,7 @@ export default function App() {
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' | 'draw' | 'cert' | 'protect' | 'export' | 'ocr' | 'findmarks' | 'redactgo' } | { k: 'compare'; a: import('pdfjs-dist').PDFDocumentProxy; b: import('pdfjs-dist').PDFDocumentProxy; nameB: string; destroy: () => Promise<void> } | { k: 'split'; starts: number[] | null } | { k: 'sigs'; list: SigStatus[] }>(null);
+  const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' | 'draw' | 'cert' | 'protect' | 'export' | 'ocr' | 'findmarks' | 'redactgo' | 'replace' } | { k: 'compare'; a: import('pdfjs-dist').PDFDocumentProxy; b: import('pdfjs-dist').PDFDocumentProxy; nameB: string; destroy: () => Promise<void> } | { k: 'split'; starts: number[] | null } | { k: 'sigs'; list: SigStatus[] }>(null);
   const [placing, setPlacing] = useState<Pending | null>(null);
   const [hlFields, setHlFields] = useState(true);
   const [hasForm, setHasForm] = useState(false);
@@ -730,6 +732,39 @@ export default function App() {
     });
   };
 
+  const doReplace = async (o: ReplaceParams) => {
+    setDlg(null);
+    const d = ctl.current?.doc;
+    if (!d) return;
+    setBusy('Hľadám text…');
+    let plan: Awaited<ReturnType<typeof planReplace>>;
+    try {
+      await commitForms();
+      plan = await planReplace(ctl.current!.doc!, o.find, o.repl, o.cs, o.scope === 'cur' ? page : null, (n) => setBusy(`Hľadám text… strana ${n}`));
+    } catch (e) {
+      setBusy(null);
+      return setError(friendly(e));
+    }
+    setBusy(null);
+    if (!plan.items.length) return setError('Text sa nenašiel' + (plan.skipped ? ` (${plan.skipped} výskytov v otočenom texte sa nedá upraviť).` : '. Ak ide o skenovaný dokument, najprv použite OCR.'));
+    const pg = new Set(plan.items.map((i) => i.page)).size;
+    const r = await confirm({
+      title: 'Nahradiť text?',
+      text: `Nájdených slov: ${plan.items.length} na ${pg} stranách.${plan.skipped ? ` Otočený text (${plan.skipped}) sa preskočí.` : ''} ${o.permanent ? 'Strany sa premenia na obrázok a pôvodný text sa odstráni.' : 'Pôvodný text ostane v súbore pod prekrytím.'} Zmenu môžete vrátiť tlačidlom Späť.`,
+      ok: 'Nahradiť',
+    });
+    if (r !== 'ok') return;
+    await runCancellable('Nahradenie', async () => {
+      const ok = await apply('Nahradenie textu', async () => {
+        const res = await applyReplace(ctl.current!.doc!, sess.current!.bytes, plan.items, o.permanent, 200, (dn, t) => setBusy(`Nahrádzam text: strana ${dn} / ${t}`));
+        if (res.overflow) setInfo(`Pozor: ${res.overflow} nových slov je dlhších než pôvodné a môžu zasahovať do okolitého textu.`);
+        else setInfo('Text bol nahradený.');
+        return res.bytes;
+      });
+      void ok;
+    });
+  };
+
   const doCompare = async () => {
     const cur = sess.current;
     if (!cur) return;
@@ -1007,6 +1042,12 @@ export default function App() {
             <span className="hint">{marks.length ? 'Označenia sa zatiaľ nepoužili.' : hint.redact}</span>
           </>
         )}
+        {mode === 'edit' && (
+          <>
+            <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'replace' })}>Nájsť a nahradiť text…</button>
+            <span className="hint">Pridať nový text: režim Komentáre, nástroj Textové pole.</span>
+          </>
+        )}
         {mode === 'ocr' && (
           <>
             <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'ocr' })}>Rozpoznať text…</button>
@@ -1127,6 +1168,13 @@ export default function App() {
                 ))}
               </>
             )}
+            {mode === 'edit' && (
+              <>
+                <h4>Úprava textu</h4>
+                <p>Úprava je <b>obmedzená</b>: slovo sa prekryje a napíše sa nové iným písmom (DejaVu Sans). Nejde o plnohodnotný editor ako v Acrobate.</p>
+                <p>Predvolene ostáva pôvodný text pod prekrytím. Na odstránenie z dokumentu zvoľte natrvalo.</p>
+              </>
+            )}
             {mode === 'ocr' && (
               <>
                 <h4>OCR</h4>
@@ -1201,6 +1249,7 @@ export default function App() {
       {dlg?.k === 'protect' && <ProtectDialog current={s?.protect} onClose={() => setDlg(null)} onApply={applyProtect} />}
       {dlg?.k === 'export' && <ExportImagesDialog total={pages} current={page} onClose={() => setDlg(null)} onExport={doExport} />}
       {dlg?.k === 'ocr' && <OcrDialog total={pages} current={page} langs={OCR_LANGS} onClose={() => setDlg(null)} onRun={doOcr} />}
+      {dlg?.k === 'replace' && <ReplaceDialog current={page} onClose={() => setDlg(null)} onRun={doReplace} />}
       {dlg?.k === 'findmarks' && <FindMarksDialog onClose={() => setDlg(null)} onFind={doFindMarks} />}
       {dlg?.k === 'redactgo' && <RedactApplyDialog marks={marks.length} pages={new Set(marks.map((m) => m.page)).size} onClose={() => setDlg(null)} onApply={doRedact} />}
       {dlg?.k === 'compare' && (

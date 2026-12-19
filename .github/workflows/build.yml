@@ -1,9 +1,23 @@
 # Zostaví inštalátory pre Windows a macOS na serveroch GitHubu (bez lokálneho Rustu).
 # Spustenie: záložka Actions -> "Zostavenie inštalátorov" -> Run workflow.
 name: Zostavenie inštalátorov
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
 jobs:
+  kontrola:
+    # Rýchla kontrola pri každom nahratí: kompilácia TypeScriptu a zostavenie webovej časti.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+
   build:
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
