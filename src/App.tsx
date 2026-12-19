@@ -12,6 +12,7 @@ import { findMarks, redact, type Mark } from './ops/redact';
 import { parseRanges } from './ops/ranges';
 import { CompareDialog, FindMarksDialog, OcrDialog, RedactApplyDialog, ReplaceDialog, SaveAsDialog, type OcrParams, type RedactParams, type ReplaceParams, type SaveFormat } from './components/Dialogs3';
 import { exportDocx, exportTxt } from './ops/textexport';
+import { AboutDialog } from './components/About';
 import { applyReplace, planReplace, textItemAt, type ReplaceItem } from './ops/textedit';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { addField, clearForm, flattenForm } from './ops/forms';
@@ -125,7 +126,7 @@ export default function App() {
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' | 'draw' | 'cert' | 'protect' | 'export' | 'ocr' | 'findmarks' | 'redactgo' | 'replace' | 'saveas' } | { k: 'compare'; a: import('pdfjs-dist').PDFDocumentProxy; b: import('pdfjs-dist').PDFDocumentProxy; nameB: string; destroy: () => Promise<void> } | { k: 'split'; starts: number[] | null } | { k: 'sigs'; list: SigStatus[] }>(null);
+  const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' | 'draw' | 'cert' | 'protect' | 'export' | 'ocr' | 'findmarks' | 'redactgo' | 'replace' | 'saveas' | 'about' } | { k: 'compare'; a: import('pdfjs-dist').PDFDocumentProxy; b: import('pdfjs-dist').PDFDocumentProxy; nameB: string; destroy: () => Promise<void> } | { k: 'split'; starts: number[] | null } | { k: 'sigs'; list: SigStatus[] }>(null);
   const [placing, setPlacing] = useState<Pending | null>(null);
   const [hlFields, setHlFields] = useState(true);
   const [hasForm, setHasForm] = useState(false);
@@ -1068,6 +1069,7 @@ export default function App() {
         <button className="btn" disabled={!doc || !!busy} onClick={() => doSave(false)}>Uložiť</button>
         <button className="btn" disabled={!doc || !!busy} onClick={() => setDlg({ k: 'saveas' })}>Uložiť ako…</button>
         <div className="sp" />
+        <button className="btn" onClick={() => setDlg({ k: 'about' })} title="O programe">O programe</button>
         <label className="srch">
           <span aria-hidden="true">⌕</span>
           <input
@@ -1404,6 +1406,7 @@ export default function App() {
       {dlg?.k === 'sigs' && <SigListDialog list={dlg.list} onClose={() => setDlg(null)} />}
       {dlg?.k === 'protect' && <ProtectDialog current={s?.protect} onClose={() => setDlg(null)} onApply={applyProtect} />}
       {dlg?.k === 'export' && <ExportImagesDialog total={pages} current={page} onClose={() => setDlg(null)} onExport={doExport} />}
+      {dlg?.k === 'about' && <AboutDialog onClose={() => setDlg(null)} />}
       {dlg?.k === 'saveas' && <SaveAsDialog onClose={() => setDlg(null)} onSave={doSaveAs} />}
       {dlg?.k === 'ocr' && <OcrDialog total={pages} current={page} langs={OCR_LANGS} onClose={() => setDlg(null)} onRun={doOcr} />}
       {dlg?.k === 'replace' && <ReplaceDialog current={page} onClose={() => setDlg(null)} onRun={doReplace} />}

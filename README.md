@@ -18,6 +18,7 @@ Verzia **0.5.1**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a valid�
 | Redakcia | trvalé zakrytie označených oblastí alebo nájdeného textu |
 | OCR | rozpoznanie textu v skenoch (slovenčina, čeština, angličtina), offline; text sa zapíše po riadkoch a dá sa ďalej upravovať |
 | Uložiť ako Word / text | text dokumentu (aj po OCR) ako `.docx` alebo `.txt` na voľnú úpravu, bez obrázkov a pôvodného rozloženia |
+| O programe | autor VIAIMAGIA.COM, vývoj s pomocou Claude AI (Anthropic), QR kód Buy Me a Coffee |
 | Nástroje | porovnanie dvoch PDF, zmenšenie veľkosti, odstránenie metadát, export strán do PNG/JPG |
 | Všeobecne | späť/znova (Ctrl/⌘+Z, Ctrl/⌘+Y), uložiť (Ctrl/⌘+S), uložiť ako, ochrana pred stratou neuložených zmien |
 

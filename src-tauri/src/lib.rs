@@ -63,6 +63,7 @@ fn print_window(window: tauri::WebviewWindow) -> Result<(), String> {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, print_window])
         .build(tauri::generate_context!())
         .expect("chyba pri vytváraní aplikácie");

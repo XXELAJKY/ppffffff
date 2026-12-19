@@ -144,3 +144,11 @@ export async function nativePrint(): Promise<void> {
 }
 
 export { dirName };
+
+/** Otvorí webový odkaz v predvolenom prehliadači (v aplikácii cez Tauri, inak novou kartou). */
+export async function openLink(url: string) {
+  if (isTauri()) {
+    const { openUrl } = await import('@tauri-apps/plugin-opener');
+    await openUrl(url);
+  } else window.open(url, '_blank', 'noopener');
+}

@@ -2,6 +2,26 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Základné oprávnenia hlavného okna",
-  "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open", "dialog:allow-save"]
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://viaimagia.com"
+        },
+        {
+          "url": "https://viaimagia.com/*"
+        },
+        {
+          "url": "https://www.buymeacoffee.com/viaimagia.com"
+        }
+      ]
+    }
+  ]
 }
