@@ -71,6 +71,7 @@ python3 tests/e2e_v02.py      # strany a anotácie
 python3 tests/e2e_v03.py      # formuláre, podpisy, heslo, export (potrebuje /tmp/t/cert.p12 s heslom "heslo" a cert.pem)
 python3 tests/e2e_v04.py      # OCR, redakcia, porovnanie, optimalizácia
 python3 tests/e2e_v06.py      # OCR po riadkoch, úprava po OCR, uloženie ako Word/TXT
+python3 tests/e2e_v062.py     # úprava PDF chráneného len heslom vlastníka
 python3 tests/e2e_v05.py      # nahradenie textu
 ```
 Potrebné: `playwright`, `pypdf`, `reportlab`, `pillow`, `pyhanko`, `poppler-utils`, `qpdf`.
