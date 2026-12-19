@@ -72,6 +72,7 @@ function friendly(e: unknown): string {
   const n = e instanceof Error ? e.name : '';
   if (n === 'InvalidPDFException') return 'Súbor nie je platný PDF alebo je poškodený.';
   if (n === 'MissingPDFException') return 'Súbor sa nenašiel.';
+  if (e instanceof Error && /is encrypted/i.test(e.message)) return 'Dokument je chránený (šifrovaný) a nepodarilo sa ho pripraviť na úpravy. Skúste ho zavrieť a otvoriť znova; ak má heslo, zadajte ho pri otvorení.';
   return e instanceof Error ? e.message : String(e);
 }
 

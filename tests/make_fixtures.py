@@ -1,6 +1,6 @@
 """Vytvorí testovacie PDF (12 strán, záložky, jedna strana na šírku, zaheslovaná kópia a chybný súbor).
 Použitie: python3 tests/make_fixtures.py <priečinok>   (potrebuje reportlab a pypdf)"""
-import sys, os
+import sys, os, subprocess
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.pdfgen import canvas
 from pypdf import PdfReader, PdfWriter
@@ -20,6 +20,9 @@ for i in range(1, 13):
     c.showPage()
 c.save()
 w = PdfWriter(); w.append(PdfReader(f'{out}/test.pdf')); w.encrypt('tajne'); w.write(f'{out}/enc.pdf')
+# chránený len heslom vlastníka (otvorí sa bez hesla, úpravy zakázané), AES-256 aj staršie RC4-128
+subprocess.run(['qpdf', '--encrypt', '', 'owner123', '256', '--modify=none', '--extract=n', '--', f'{out}/test.pdf', f'{out}/owneronly.pdf'], check=True)
+subprocess.run(['qpdf', '--allow-weak-crypto', '--encrypt', '', 'owner123', '128', '--modify=none', '--', f'{out}/test.pdf', f'{out}/owneronly128.pdf'], check=True)
 open(f'{out}/bad.pdf', 'wb').write(b'tohto nie je pdf')
 # formulár
 c = canvas.Canvas(f'{out}/form.pdf', pagesize=A4)
