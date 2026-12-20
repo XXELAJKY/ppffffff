@@ -19,7 +19,9 @@ import { applyReplace, planReplace, textItemAt, type ReplaceItem } from './ops/t
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { addField, clearForm, flattenForm } from './ops/forms';
 import { placeImage, signPdf, verifySignatures, type SigStatus } from './ops/sign';
-import { CertSignDialog, ExportImagesDialog, ProtectDialog, SigListDialog, SignDrawDialog, type CertSignParams, type ExportParams } from './components/Dialogs2';
+import { CertSignDialog, ExportImagesDialog, ProtectDialog, SigListDialog, SignDrawDialog, loadSigs, type CertSignParams, type ExportParams, type SavedSig } from './components/Dialogs2';
+import { FloatingSig, floatingRect, makeFloating, useFloating } from './components/FloatingSig';
+import { createPortal } from 'react-dom';
 import { groupsOfN as _g, insertBlank, keepPages, mergeFiles, rotatePages, splitByRanges, type MergeItem } from './ops/pages';
 import Thumbnails from './components/Thumbnails';
 import Outline from './components/Outline';
@@ -139,6 +141,8 @@ export default function App() {
   const [help, setHelp] = useState<string | null>(null);
   const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' | 'draw' | 'cert' | 'protect' | 'export' | 'ocr' | 'findmarks' | 'redactgo' | 'replace' | 'saveas' | 'about' } | { k: 'compare'; a: import('pdfjs-dist').PDFDocumentProxy; b: import('pdfjs-dist').PDFDocumentProxy; nameB: string; destroy: () => Promise<void> } | { k: 'split'; starts: number[] | null } | { k: 'sigs'; list: SigStatus[] }>(null);
   const [placing, setPlacing] = useState<Pending | null>(null);
+  const { floating, setFloating, clear: clearFloating } = useFloating();
+  const [savedSigs, setSavedSigs] = useState<SavedSig[]>(loadSigs);
   const [hlFields, setHlFields] = useState(true);
   const [hasForm, setHasForm] = useState(false);
   const [marks, setMarks] = useState<Mark[]>([]);
@@ -634,13 +638,38 @@ export default function App() {
     }
   };
 
+  /** Vloží podpis ako plávajúci objekt (ako v Náhľade): ťahá sa myšou, klik mimo ho zafixuje. */
+  const startFloat = async (data: Uint8Array, mime: 'image/png' | 'image/jpeg') => {
+    const c = ctl.current;
+    if (!c?.doc || !scrollRef.current) return;
+    setPlacing(null);
+    setTool('select');
+    try {
+      clearFloating();
+      setFloating(await makeFloating(c, scrollRef.current, data, mime));
+    } catch (e) {
+      setError(friendly(e));
+    }
+  };
+  const commitFloat = () => {
+    const f = floating;
+    const c = ctl.current;
+    if (!f || !c) return;
+    const rect = floatingRect(c, f);
+    clearFloating();
+    void apply('Vloženie podpisu', (b) => placeImage(b, { page: f.page, rect, image: f.data, mime: f.mime }));
+  };
+  const insertSavedSig = async (g: SavedSig) => {
+    const b = await (await fetch(g.url)).blob();
+    await startFloat(new Uint8Array(await b.arrayBuffer()), 'image/png');
+  };
+
   const pickSignatureImage = async () => {
     try {
       const f = (await pickFiles({ label: 'Obrázok podpisu', extensions: ['png', 'jpg', 'jpeg'], multiple: false }))[0];
       if (!f) return;
       const png = f.name.toLowerCase().endsWith('.png');
-      setPlacing({ kind: 'image', data: f.data, mime: png ? 'image/png' : 'image/jpeg' });
-      chooseTool('place');
+      await startFloat(f.data, png ? 'image/png' : 'image/jpeg');
     } catch (e) {
       setError(friendly(e));
     }
@@ -1234,6 +1263,25 @@ export default function App() {
               <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'draw' })}><Icon name="sign" size={17} />Nakresliť podpis…</button>
               <button className="btn" disabled={!!busy} onClick={pickSignatureImage}><Icon name="image" size={17} />Vložiť obrázok podpisu…</button>
             </>)}
+            {savedSigs.length > 0 && (
+              <>
+                <span className="sep" />
+                {grp('Moje podpisy', <div className="sigbar">
+                  {savedSigs.slice(0, 4).map((g) => (
+                    <button key={g.id} className="sigthumb" disabled={!!busy || !doc} title="Vložiť tento podpis" onClick={() => void insertSavedSig(g)}><img src={g.url} alt="Uložený podpis" /></button>
+                  ))}
+                </div>)}
+              </>
+            )}
+            {floating && (
+              <>
+                <span className="sep" />
+                {grp('Umiestnenie podpisu', <>
+                  <button className="btn pri" data-keep-float onClick={commitFloat}><Icon name="check" size={17} />Vložiť</button>
+                  <button className="btn" data-keep-float onClick={clearFloating}><Icon name="x" size={17} />Zrušiť</button>
+                </>)}
+              </>
+            )}
             <span className="sep" />
             {grp('Digitálny podpis', <>
               <button className="btn pri" disabled={!!busy} onClick={openCert}><Icon name="key" size={17} />Podpísať certifikátom…</button>
@@ -1338,6 +1386,10 @@ export default function App() {
             aria-label="Zobrazenie dokumentu"
           >
             <div className="pdfViewer" ref={viewerRef} />
+            {floating && ctl.current && scrollRef.current && createPortal(
+              <FloatingSig ctl={ctl.current} value={floating} onChange={setFloating} onCommit={commitFloat} onCancel={clearFloating} />,
+              scrollRef.current,
+            )}
           </div>
           {doc && mode === 'pages' && (
             <div className="gridwrap">
@@ -1345,7 +1397,7 @@ export default function App() {
             </div>
           )}
           {doc && mode !== 'pages' && (
-            <div className="vnav" role="toolbar" aria-label="Navigácia strán">
+            <div className="vnav" role="toolbar" aria-label="Navigácia strán" data-keep-float>
               {iconBtn('Predchádzajúca strana', 'chevL', () => ctl.current?.goTo(page - 1), { disabled: page <= 1 })}
               <input className="pg" type="number" min={1} max={pages || 1} value={page} aria-label="Číslo strany" onChange={(e) => e.target.value && ctl.current?.goTo(parseInt(e.target.value, 10))} />
               <span className="pgof">/ {pages}</span>
@@ -1514,7 +1566,7 @@ export default function App() {
       {dlg?.k === 'merge' && s && (
         <MergeDialog currentName={s.name} currentBytes={s.bytes} askPassword={askPassword} onClose={() => setDlg(null)} onMerge={doMerge} />
       )}
-      {dlg?.k === 'draw' && <SignDrawDialog onClose={() => setDlg(null)} onDone={(png) => { setDlg(null); setPlacing({ kind: 'image', data: png, mime: 'image/png' }); chooseTool('place'); }} />}
+      {dlg?.k === 'draw' && <SignDrawDialog onClose={() => { setDlg(null); setSavedSigs(loadSigs()); }} onDone={(png) => { setDlg(null); setSavedSigs(loadSigs()); void startFloat(png, 'image/png'); }} />}
       {dlg?.k === 'cert' && <CertSignDialog hasSignatures={hasSigs} onClose={() => setDlg(null)} onSign={startCertSign} />}
       {dlg?.k === 'sigs' && <SigListDialog list={dlg.list} onClose={() => setDlg(null)} />}
       {dlg?.k === 'protect' && <ProtectDialog current={s?.protect} onClose={() => setDlg(null)} onApply={applyProtect} />}

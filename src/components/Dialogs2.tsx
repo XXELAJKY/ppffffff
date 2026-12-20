@@ -7,8 +7,8 @@ import { parseRanges } from '../ops/ranges';
 
 /* ---------- nakreslenie podpisu (ako v Náhľade na macOS) ---------- */
 const SIG_KEY = 'via-imagia-signatures';
-interface SavedSig { id: string; url: string }
-function loadSigs(): SavedSig[] {
+export interface SavedSig { id: string; url: string }
+export function loadSigs(): SavedSig[] {
   try { const v = JSON.parse(localStorage.getItem(SIG_KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 function storeSigs(list: SavedSig[]) {

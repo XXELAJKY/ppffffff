@@ -304,3 +304,15 @@ button{cursor:pointer}
 .help .rhead h4{flex:1;display:flex;align-items:center;gap:8px}
 .help iframe{flex:1;width:100%;border:0;background:var(--panel)}
 .main{position:relative}
+
+/* plávajúci podpis (ako v Náhľade) */
+.fsig{position:absolute;z-index:30;cursor:move;outline:1.5px dashed var(--acc);outline-offset:2px;background:rgba(255,255,255,.08);touch-action:none;user-select:none}
+.fsig img{width:100%;height:100%;display:block;pointer-events:none}
+.fsig .fs-h{position:absolute;width:12px;height:12px;background:#fff;border:2px solid var(--acc);border-radius:50%;touch-action:none}
+.fsig .fs-nw{left:-8px;top:-8px;cursor:nwse-resize}.fsig .fs-se{right:-8px;bottom:-8px;cursor:nwse-resize}
+.fsig .fs-ne{right:-8px;top:-8px;cursor:nesw-resize}.fsig .fs-sw{left:-8px;bottom:-8px;cursor:nesw-resize}
+.fsig .fs-tip{position:absolute;left:50%;top:100%;transform:translate(-50%,8px);white-space:nowrap;font-size:11.5px;background:var(--navy,#0E2A47);color:#fff;padding:3px 8px;border-radius:6px;pointer-events:none}
+.sigbar{display:flex;gap:6px;align-items:center}
+.sigthumb{height:34px;width:76px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.sigthumb:hover{border-color:var(--acc)}
+.sigthumb img{max-width:100%;max-height:100%;object-fit:contain}

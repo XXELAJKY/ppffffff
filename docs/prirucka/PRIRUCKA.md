@@ -124,8 +124,11 @@ Režim **Podpis** ponúka dva druhy podpisu.
 **Vizuálny podpis** je obrázok na strane. Ukazuje podpis, ale nemá právnu váhu elektronického podpisu.
 
 1. Kliknite na **Nakresliť podpis…** a podpíšte sa myšou, trackpadom, perom alebo prstom. Vyberte farbu (čierna alebo modré pero) a hrúbku. Voľba **Uložiť na budúce** si podpis zapamätá, takže nabudúce ho len vyberiete.
-2. Kliknite na **Použiť podpis** a potom kliknite alebo ťahajte obdĺžnik na strane, kam má podpis prísť.
-3. Namiesto kreslenia môžete zvoliť **Vložiť obrázok podpisu…** a vybrať naskenovaný podpis (PNG alebo JPG).
+2. Kliknite na **Použiť podpis**. Podpis sa objaví na strane ako objekt, rovnako ako v Náhľade na macOS.
+3. Myšou ho potiahnite na správne miesto, aj na inú stranu. Veľkosť zmeníte ťahaním za rohy, pomer strán ostane zachovaný.
+4. **Kliknutím mimo podpisu** ho zafixujete do dokumentu. To isté urobí Enter alebo tlačidlo **Vložiť**. Esc alebo **Zrušiť** ho odstráni. Zafixovaný podpis vrátite tlačidlom Späť.
+5. Uložené podpisy sú priamo v lište ako náhľady (**Moje podpisy**). Kliknutím na náhľad podpis hneď vložíte ako objekt, bez otvárania okna.
+6. Namiesto kreslenia môžete zvoliť **Vložiť obrázok podpisu…** a vybrať naskenovaný podpis (PNG alebo JPG). Aj ten sa vloží ako objekt.
 
 ![Kreslenie podpisu](obrazky/09-podpis-kreslenie.png)
 
