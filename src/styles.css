@@ -92,7 +92,7 @@ button{cursor:pointer}
 .scroll{position:absolute;inset:0;overflow:auto;background:var(--stage);padding-bottom:64px}
 .scroll:focus{outline:none}
 /* plávajúca navigácia strán */
-.vnav{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:2px;height:44px;padding:0 6px;border-radius:10px;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 18px rgba(14,42,71,.18);font-size:13px;white-space:nowrap}
+.vnav{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:2px;height:44px;padding:0 6px;border-radius:10px;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 18px rgba(14,42,71,.18);font-size:13px;white-space:nowrap}
 .vnav .ib{width:32px;height:32px}
 .vnav .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
 .vnav .pg{width:46px;height:30px;text-align:center;border:1px solid var(--input);border-radius:6px;background:var(--bg);-moz-appearance:textfield}
@@ -316,3 +316,7 @@ button{cursor:pointer}
 .sigthumb{height:34px;width:76px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .sigthumb:hover{border-color:var(--acc)}
 .sigthumb img{max-width:100%;max-height:100%;object-fit:contain}
+.fsig{outline:none;background:transparent}
+.fsig:hover{outline:1px dashed var(--acc-l,#9FD3DC);outline-offset:2px}
+.fsig.sel{outline:1.5px dashed var(--acc);outline-offset:2px}
+.fsig .fs-del{position:absolute;top:-30px;right:-8px;width:22px;height:22px;border-radius:50%;border:0;background:var(--bad,#A4262C);color:#fff;font-size:15px;line-height:22px;padding:0;cursor:pointer}

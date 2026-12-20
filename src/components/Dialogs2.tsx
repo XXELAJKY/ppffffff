@@ -94,9 +94,12 @@ export function SignDrawDialog(props: { onClose: () => void; onDone: (png: Uint8
     }
     out.toBlob(async (b) => b && props.onDone(new Uint8Array(await b.arrayBuffer())), 'image/png');
   };
-  const useSaved = async (g: SavedSig) => {
-    const b = await (await fetch(g.url)).blob();
-    props.onDone(new Uint8Array(await b.arrayBuffer()));
+  const useSaved = (g: SavedSig) => {
+    // bez fetch: v aplikácii CSP nepovoľuje fetch na data: URL
+    const bin = atob(g.url.slice(g.url.indexOf(',') + 1));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    props.onDone(out);
   };
   const delSaved = (id: string) => {
     const list = saved.filter((g) => g.id !== id);
@@ -122,7 +125,7 @@ export function SignDrawDialog(props: { onClose: () => void; onDone: (png: Uint8
           <div className="sigsaved">
             {saved.map((g) => (
               <div key={g.id} className="sigitem">
-                <button className="sigpick" title="Použiť tento podpis" onClick={() => void useSaved(g)}><img src={g.url} alt="Uložený podpis" /></button>
+                <button className="sigpick" title="Použiť tento podpis" onClick={() => useSaved(g)}><img src={g.url} alt="Uložený podpis" /></button>
                 <button className="sigdel" aria-label="Odstrániť uložený podpis" title="Odstrániť" onClick={() => delSaved(g.id)}>×</button>
               </div>
             ))}

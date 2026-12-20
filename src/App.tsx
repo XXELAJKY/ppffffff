@@ -20,7 +20,7 @@ import { PDFDocument, PDFName } from 'pdf-lib';
 import { addField, clearForm, flattenForm } from './ops/forms';
 import { placeImage, signPdf, verifySignatures, type SigStatus } from './ops/sign';
 import { CertSignDialog, ExportImagesDialog, ProtectDialog, SigListDialog, SignDrawDialog, loadSigs, type CertSignParams, type ExportParams, type SavedSig } from './components/Dialogs2';
-import { FloatingSig, floatingRect, makeFloating, useFloating } from './components/FloatingSig';
+import { SigLayer, dataUrlBytes, floatingRect, makeFloating, type Floating } from './components/FloatingSig';
 import { createPortal } from 'react-dom';
 import { groupsOfN as _g, insertBlank, keepPages, mergeFiles, rotatePages, splitByRanges, type MergeItem } from './ops/pages';
 import Thumbnails from './components/Thumbnails';
@@ -141,7 +141,11 @@ export default function App() {
   const [help, setHelp] = useState<string | null>(null);
   const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' | 'draw' | 'cert' | 'protect' | 'export' | 'ocr' | 'findmarks' | 'redactgo' | 'replace' | 'saveas' | 'about' } | { k: 'compare'; a: import('pdfjs-dist').PDFDocumentProxy; b: import('pdfjs-dist').PDFDocumentProxy; nameB: string; destroy: () => Promise<void> } | { k: 'split'; starts: number[] | null } | { k: 'sigs'; list: SigStatus[] }>(null);
   const [placing, setPlacing] = useState<Pending | null>(null);
-  const { floating, setFloating, clear: clearFloating } = useFloating();
+  const [sigs, setSigs] = useState<Floating[]>([]);
+  const [selSig, setSelSig] = useState<number | null>(null);
+  const sigsRef = useRef<Floating[]>([]);
+  sigsRef.current = sigs;
+  const flushRef = useRef<() => Promise<void>>(async () => {});
   const [savedSigs, setSavedSigs] = useState<SavedSig[]>(loadSigs);
   const [hlFields, setHlFields] = useState(true);
   const [hasForm, setHasForm] = useState(false);
@@ -280,6 +284,7 @@ export default function App() {
       try {
         await ensureEditable();
         await commitRef.current();
+        await flushRef.current();
         const next = await fn(sess.current!.bytes);
         cur.push(next, label);
         await reloadView(next, true);
@@ -299,7 +304,7 @@ export default function App() {
   const openFile = useCallback(async (f: PickedFile) => {
     const c = ctl.current;
     if (!c) return;
-    if (sess.current?.dirty) {
+    if (sess.current && (sess.current.dirty || sigsRef.current.length)) {
       const r = await confirm({ title: 'Neuložené zmeny', text: `Dokument ${sess.current.name} má neuložené zmeny. Zahodiť ich a otvoriť nový súbor?`, ok: 'Zahodiť a otvoriť', danger: true });
       if (r !== 'ok') return;
     }
@@ -319,6 +324,7 @@ export default function App() {
       }
       setPage(1);
       setSel([]);
+      dropSigs();
       setOcrDone(null);
       setFileKey((k) => k + 1);
       setQuery('');
@@ -357,6 +363,7 @@ export default function App() {
     if (!cur || busy) return;
     try {
       await commitForms();
+      await flushSigs();
       let bytes = sess.current!.bytes;
       if (cur.protect) {
         if ((await verifySignatures(bytes)).length > 0) {
@@ -451,8 +458,10 @@ export default function App() {
   const doPrint = useCallback(async () => {
     if (!doc) return;
     cancelPrint.current = false;
-    setPrinting({ done: 0, total: doc.numPages });
     try {
+      await flushRef.current();
+      const doc = ctl.current!.doc!;
+      setPrinting({ done: 0, total: doc.numPages });
       await printDocument(doc, (done, total) => setPrinting({ done, total }), () => cancelPrint.current);
     } catch (e) {
       setError('Tlač sa nepodarila: ' + friendly(e));
@@ -638,30 +647,59 @@ export default function App() {
     }
   };
 
-  /** Vloží podpis ako plávajúci objekt (ako v Náhľade): ťahá sa myšou, klik mimo ho zafixuje. */
+  /** Vloží podpis ako objekt (ako v Náhľade). Ostáva upraviteľný, do PDF sa zapíše až pri uložení (alebo pred inou úpravou). */
   const startFloat = async (data: Uint8Array, mime: 'image/png' | 'image/jpeg') => {
     const c = ctl.current;
     if (!c?.doc || !scrollRef.current) return;
     setPlacing(null);
     setTool('select');
     try {
-      clearFloating();
-      setFloating(await makeFloating(c, scrollRef.current, data, mime));
+      const f = await makeFloating(c, scrollRef.current, data, mime);
+      setSigs((l) => [...l, f]);
+      setSelSig(f.id);
     } catch (e) {
       setError(friendly(e));
     }
   };
-  const commitFloat = () => {
-    const f = floating;
+  const changeSig = useCallback((f: Floating) => setSigs((l) => l.map((x) => (x.id === f.id ? f : x))), []);
+  const removeSig = useCallback((id: number) => {
+    setSigs((l) => l.filter((x) => { if (x.id === id) URL.revokeObjectURL(x.url); return x.id !== id; }));
+    setSelSig(null);
+  }, []);
+  const dropSigs = () => {
+    sigsRef.current.forEach((x) => URL.revokeObjectURL(x.url));
+    sigsRef.current = [];
+    setSigs([]);
+    setSelSig(null);
+  };
+  /** Zapíše všetky podpisy-objekty do PDF (jeden krok Späť). */
+  flushRef.current = async () => {
+    const list = sigsRef.current;
     const c = ctl.current;
-    if (!f || !c) return;
-    const rect = floatingRect(c, f);
-    clearFloating();
-    void apply('Vloženie podpisu', (b) => placeImage(b, { page: f.page, rect, image: f.data, mime: f.mime }));
+    const cur = sess.current;
+    if (!list.length || !c || !cur) return;
+    await ensureEditable();
+    let b = cur.bytes;
+    for (const f of list) b = await placeImage(b, { page: f.page, rect: floatingRect(c, f), image: f.data, mime: f.mime });
+    dropSigs();
+    cur.push(b, list.length > 1 ? 'Vloženie podpisov' : 'Vloženie podpisu');
+    await reloadView(b, true);
+  };
+  const flushSigs = async () => {
+    if (!sigsRef.current.length) return;
+    setBusy('Vkladám podpis…');
+    try {
+      await flushRef.current();
+    } finally {
+      setBusy(null);
+    }
   };
   const insertSavedSig = async (g: SavedSig) => {
-    const b = await (await fetch(g.url)).blob();
-    await startFloat(new Uint8Array(await b.arrayBuffer()), 'image/png');
+    try {
+      await startFloat(dataUrlBytes(g.url), 'image/png');
+    } catch (e) {
+      setError(friendly(e));
+    }
   };
 
   const pickSignatureImage = async () => {
@@ -700,6 +738,7 @@ export default function App() {
 
   const doExport = async (o: ExportParams) => {
     setDlg(null);
+    await flushSigs().catch((e) => setError(friendly(e)));
     const d = ctl.current?.doc;
     const cur = sess.current;
     if (!d || !cur) return;
@@ -1086,7 +1125,7 @@ export default function App() {
   })();
   const pct = Math.round(zoom.scale * 100);
   const name = s?.name ?? '';
-  const dirty = !!s?.dirty;
+  const dirty = !!s?.dirty || sigs.length > 0;
   void rev;
 
   const toolBtn = (t: Tool, label: string, icon: IconName) => (
@@ -1273,12 +1312,12 @@ export default function App() {
                 </div>)}
               </>
             )}
-            {floating && (
+            {sigs.length > 0 && (
               <>
                 <span className="sep" />
-                {grp('Umiestnenie podpisu', <>
-                  <button className="btn pri" data-keep-float onClick={commitFloat}><Icon name="check" size={17} />Vložiť</button>
-                  <button className="btn" data-keep-float onClick={clearFloating}><Icon name="x" size={17} />Zrušiť</button>
+                {grp('Podpisy na stranách', <>
+                  <span className="hint" data-keep-float>Zapíšu sa pri uložení · {sigs.length}</span>
+                  {selSig !== null && <button className="btn" data-keep-float onClick={() => removeSig(selSig)}><Icon name="x" size={17} />Odstrániť vybraný</button>}
                 </>)}
               </>
             )}
@@ -1386,8 +1425,8 @@ export default function App() {
             aria-label="Zobrazenie dokumentu"
           >
             <div className="pdfViewer" ref={viewerRef} />
-            {floating && ctl.current && scrollRef.current && createPortal(
-              <FloatingSig ctl={ctl.current} value={floating} onChange={setFloating} onCommit={commitFloat} onCancel={clearFloating} />,
+            {sigs.length > 0 && ctl.current && scrollRef.current && createPortal(
+              <SigLayer ctl={ctl.current} items={sigs} selected={selSig} onSelect={setSelSig} onChange={changeSig} onRemove={removeSig} />,
               scrollRef.current,
             )}
           </div>
