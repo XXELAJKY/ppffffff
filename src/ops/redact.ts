@@ -165,7 +165,7 @@ export async function redact(
     out.setAuthor('');
     out.setSubject('');
     out.setKeywords([]);
-    out.setProducer('Via.Imagia PDF ProViewer');
+    out.setProducer('Via.Imagia PDF Editor');
     out.setCreator('');
     out.catalog.delete(PDFName.of('Metadata'));
   }

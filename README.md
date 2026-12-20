@@ -1,8 +1,10 @@
-# Via.Imagia PDF ProViewer
+# Via.Imagia PDF Editor
 
 Ľahká desktopová náhrada Adobe Acrobat Pro pre Windows a macOS. Všetko beží lokálne, žiadne dáta neopúšťajú počítač a program nepotrebuje internet ani účet.
 
-Verzia **0.5.1**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a validácia PDF/A.
+Verzia **0.7.3**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a validácia PDF/A.
+
+**Používateľská príručka so snímkami obrazovky:** [docs/prirucka/PRIRUCKA.md](docs/prirucka/PRIRUCKA.md)
 
 ## Čo program vie
 
@@ -18,8 +20,10 @@ Verzia **0.5.1**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a valid�
 | Redakcia | trvalé zakrytie označených oblastí alebo nájdeného textu |
 | OCR | rozpoznanie textu v skenoch (slovenčina, čeština, angličtina), offline; text sa zapíše po riadkoch a dá sa ďalej upravovať |
 | Uložiť ako Word / text | text dokumentu (aj po OCR) ako `.docx` alebo `.txt` na voľnú úpravu, bez obrázkov a pôvodného rozloženia |
+| Pomocník | príručka priamo v aplikácii: F1 alebo ikona ? otvorí kapitolu k aktuálnemu režimu vedľa dokumentu, s obsahom a hľadaním, offline |
 | O programe | autor VIAIMAGIA.COM, vývoj s pomocou Claude AI (Anthropic), QR kód Buy Me a Coffee |
 | Nástroje | porovnanie dvoch PDF, zmenšenie veľkosti, odstránenie metadát, export strán do PNG/JPG |
+| Vzhľad | dizajn Via.Imagia: navy hlavička s logom, ikony, lišta nástrojov v jednom riadku, plávajúca navigácia strán a priblíženia, skrývateľný pravý panel, svetlé a tmavé rozhranie; druhá téma v štýle Microsoft 365 s pásom nástrojov (prepínač v hlavičke) |
 | Všeobecne | späť/znova (Ctrl/⌘+Z, Ctrl/⌘+Y), uložiť (Ctrl/⌘+S), uložiť ako, ochrana pred stratou neuložených zmien |
 
 ## Technológia
@@ -73,6 +77,7 @@ python3 tests/e2e_v04.py      # OCR, redakcia, porovnanie, optimalizácia
 python3 tests/e2e_v06.py      # OCR po riadkoch, úprava po OCR, uloženie ako Word/TXT
 python3 tests/e2e_v062.py     # úprava PDF chráneného len heslom vlastníka
 python3 tests/e2e_v05.py      # nahradenie textu
+python3 tests/e2e_v07_pomocnik.py  # pomocník (F1, ikona ?, hľadanie)
 ```
 Potrebné: `playwright`, `pypdf`, `reportlab`, `pillow`, `pyhanko`, `poppler-utils`, `qpdf`.
 
