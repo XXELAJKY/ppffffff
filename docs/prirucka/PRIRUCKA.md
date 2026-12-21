@@ -27,7 +27,7 @@ Via.Imagia PDF Editor je prehliadač a editor PDF pre Windows a macOS. Všetko s
 
 ## 1. Inštalácia a prvé spustenie
 
-1. Stiahnite inštalátor pre svoj systém (Windows: `.msi` alebo `.exe`, macOS: `.dmg`).
+1. Stiahnite inštalátor pre svoj systém z [posledného vydania](https://github.com/XXELAJKY/ppffffff/releases/latest) (Windows: `…_x64-setup.exe`, macOS: `….dmg`).
 2. Spustite ho a postupujte podľa sprievodcu.
 3. Inštalátor zatiaľ nie je digitálne podpísaný, preto systém pri prvom spustení zobrazí varovanie:
    - **Windows (SmartScreen):** kliknite na **Ďalšie informácie** a potom **Spustiť aj tak**.
@@ -248,6 +248,8 @@ Ikona **vzhľadu** vedľa nej prepína medzi vzhľadom **Via** (predvolený) a v
 **O programe** ukáže verziu, autora (VIAIMAGIA.COM) a QR kód, ktorým môžete podporiť ďalší vývoj.
 
 ![O programe](obrazky/20-o-programe.png)
+
+**Aktualizácie** si program hľadá sám: minútu po spustení a potom každé štyri hodiny sa pozrie, či je na GitHube novšia verzia. Ak je, stiahne ju na pozadí a v stavovom riadku dole sa objaví **Nová verzia … je pripravená · Nainštalovať**. Po kliknutí sa program zavrie, nová verzia sa nainštaluje bez ďalších otázok a program sa znova spustí. Ak máte neuložené zmeny, program sa najprv opýta. Nastavenia, uložené podpisy a vzhľad ostávajú. Ručne skontrolujete novú verziu tlačidlom **Skontrolovať aktualizácie** v okne **O programe**. Program pritom o vás nič neposiela, len stiahne verejný súbor s číslom verzie.
 
 **Pomocník** otvoríte klávesom **F1** alebo ikonou **?** v hlavičke. Zobrazí sa na pravej strane okna vedľa dokumentu, rovno na kapitole k režimu, v ktorom práve pracujete. Má obsah, hľadanie a funguje bez internetu. Tlačidlom so šípkami ho roztiahnete na celú šírku, krížikom alebo klávesom **Esc** ho zavriete.
 

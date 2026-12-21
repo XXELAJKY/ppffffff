@@ -1,5 +1,8 @@
-# Zostaví inštalátory pre Windows a macOS na serveroch GitHubu (bez lokálneho Rustu).
+# Zostaví inštalátory pre Windows a macOS na serveroch GitHubu (bez lokálneho Rustu)
+# a zverejní ich ako GitHub Release „vX.Y.Z“ spolu so súborom latest.json pre automatické aktualizácie.
 # Spustenie: záložka Actions -> "Zostavenie inštalátorov" -> Run workflow.
+# Aktualizácie sa podpisujú kľúčom zo secretu TAURI_SIGNING_PRIVATE_KEY (Settings -> Secrets and variables -> Actions).
+# Bez neho sa inštalátory zostavia ako doteraz, len sa nezverejnia ako aktualizácia.
 name: Zostavenie inštalátorov
 on:
   workflow_dispatch:
@@ -23,9 +26,9 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            args: ''
+            args: '--bundles nsis'
           - os: macos-latest
-            args: '--target universal-apple-darwin'
+            args: '--target universal-apple-darwin --bundles app,dmg'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -37,11 +40,58 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with: { workspaces: src-tauri }
       - run: npm ci
-      - run: npx tauri build ${{ matrix.args }}
+      - name: Zostavenie
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::warning::Chýba secret TAURI_SIGNING_PRIVATE_KEY – zostavujem bez balíkov aktualizácií."
+            npx tauri build ${{ matrix.args }} --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          else
+            npx tauri build ${{ matrix.args }}
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: instalator-${{ matrix.os }}
           path: |
-            src-tauri/target/**/release/bundle/**/*.msi
             src-tauri/target/**/release/bundle/**/*.exe
             src-tauri/target/**/release/bundle/**/*.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aktualizacia-${{ matrix.os }}
+          if-no-files-found: ignore
+          path: |
+            src-tauri/target/**/release/bundle/nsis/*-setup.exe
+            src-tauri/target/**/release/bundle/nsis/*-setup.exe.sig
+            src-tauri/target/**/release/bundle/macos/*.app.tar.gz
+            src-tauri/target/**/release/bundle/macos/*.app.tar.gz.sig
+            src-tauri/target/**/release/bundle/dmg/*.dmg
+
+  zverejnenie:
+    # Zverejní vydanie len ak prešli obe zostavenia a existujú podpísané balíky aktualizácií.
+    needs: [build]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: aktualizacia-*, path: artifacts }
+      - name: Vydanie a latest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/make-release.mjs artifacts files
+      - name: Zverejnenie na GitHube
+        if: hashFiles('files/latest.json') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh release delete "v$V" --cleanup-tag -y || true
+          gh release create "v$V" files/* --target "$GITHUB_SHA" --latest \
+            --title "Via.Imagia PDF Editor $V" \
+            --notes "Inštalátory: Windows *-setup.exe, macOS *.dmg. Nainštalované programy sa aktualizujú samy."
+

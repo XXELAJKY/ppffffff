@@ -24,6 +24,7 @@ import { SigLayer, dataUrlBytes, floatingRect, makeFloating, type Floating } fro
 import { createPortal } from 'react-dom';
 import { groupsOfN as _g, insertBlank, keepPages, mergeFiles, rotatePages, splitByRanges, type MergeItem } from './ops/pages';
 import Thumbnails from './components/Thumbnails';
+import { startUpdater, installUpdate, useUpdateState } from './updater';
 import Outline from './components/Outline';
 import PagesGrid from './components/PagesGrid';
 import CommentsPanel, { useAnnotations, type AnnotInfo } from './components/CommentsPanel';
@@ -1126,6 +1127,22 @@ export default function App() {
   const pct = Math.round(zoom.scale * 100);
   const name = s?.name ?? '';
   const dirty = !!s?.dirty || sigs.length > 0;
+  /* ------- automatické aktualizácie ------- */
+  const upd = useUpdateState();
+  useEffect(() => startUpdater(), []);
+  const doInstallUpdate = useCallback(async () => {
+    if (dirty) {
+      const r = await confirm({
+        title: 'Nainštalovať aktualizáciu',
+        text: 'Dokument má neuložené zmeny. Program sa pri inštalácii zavrie a zmeny sa stratia. Najprv ho uložte, alebo pokračujte bez uloženia.',
+        ok: 'Nainštalovať bez uloženia',
+        danger: true,
+      });
+      if (r !== 'ok') return;
+    }
+    await installUpdate();
+  }, [dirty, confirm]);
+
   void rev;
 
   const toolBtn = (t: Tool, label: string, icon: IconName) => (
@@ -1588,6 +1605,13 @@ export default function App() {
         {dirty && <span>Neuložené zmeny</span>}
         <span className="sp" />
         <span className="loc"><Icon name="lock" size={13} />Súbor sa spracúva lokálne, nič neopúšťa počítač</span>
+        {upd.k === 'downloading' && <span className="upd-st">Sťahuje sa verzia {upd.version}{upd.pct !== null ? ` (${upd.pct} %)` : '…'}</span>}
+        {upd.k === 'ready' && (
+          <button className="upd-pill" onClick={() => void doInstallUpdate()} title="Nainštaluje novú verziu a znova spustí program">
+            Nová verzia {upd.version} je pripravená · <b>Nainštalovať</b>
+          </button>
+        )}
+        {upd.k === 'installing' && <span className="upd-st">Inštaluje sa verzia {upd.version}…</span>}
         <span>Verzia {APP_VERSION} · © 2026 VIAIMAGIA.COM &amp; Claude</span>
       </footer>
 
@@ -1610,7 +1634,7 @@ export default function App() {
       {dlg?.k === 'sigs' && <SigListDialog list={dlg.list} onClose={() => setDlg(null)} />}
       {dlg?.k === 'protect' && <ProtectDialog current={s?.protect} onClose={() => setDlg(null)} onApply={applyProtect} />}
       {dlg?.k === 'export' && <ExportImagesDialog total={pages} current={page} onClose={() => setDlg(null)} onExport={doExport} />}
-      {dlg?.k === 'about' && <AboutDialog onClose={() => setDlg(null)} />}
+      {dlg?.k === 'about' && <AboutDialog onClose={() => setDlg(null)} onInstall={() => { setDlg(null); void doInstallUpdate(); }} />}
       {dlg?.k === 'saveas' && <SaveAsDialog onClose={() => setDlg(null)} onSave={doSaveAs} />}
       {dlg?.k === 'ocr' && <OcrDialog total={pages} current={page} langs={OCR_LANGS} onClose={() => setDlg(null)} onRun={doOcr} />}
       {dlg?.k === 'replace' && <ReplaceDialog current={page} onClose={() => setDlg(null)} onRun={doReplace} />}
