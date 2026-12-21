@@ -105,6 +105,11 @@ export async function checkForUpdates(manual = false): Promise<void> {
     set({ k: 'ready', version: u.version, notes: u.notes });
   } catch (e) {
     log(e);
+    // Ešte nezverejnené vydanie (latest.json neexistuje) nie je chyba: novšia verzia jednoducho nie je.
+    if (/valid release JSON|404|not found/i.test(String(e))) {
+      set(manual || prev.k === 'none' ? { k: 'none' } : { k: 'idle' });
+      return;
+    }
     // Automatická kontrola chybu nezobrazuje (napr. bez internetu), len ručná.
     set(manual ? { k: 'error', msg: 'Aktualizácie sa nepodarilo skontrolovať. Skontrolujte pripojenie na internet.' } : { k: 'idle' });
   } finally {

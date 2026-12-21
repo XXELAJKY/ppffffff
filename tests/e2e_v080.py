@@ -14,6 +14,7 @@ window.__VIA_UPDATER_TEST__ = { async check() {
   window.__checks++;
   await new Promise(r => setTimeout(r, 150));
   if (window.__updMode === 'fail') throw new Error('offline');
+  if (window.__updMode === 'missing') throw 'Could not fetch a valid release JSON from the remote';
   if (window.__updMode === 'none') return null;
   return { version: '9.9.9', notes: 'test',
     async download(p) { for (const v of [10, 50, 100]) { p(v); await new Promise(r => setTimeout(r, 150)); } },
@@ -44,6 +45,12 @@ with sync_playwright() as p:
     check('O programe: text o automatickej kontrole', pg.get_by_text('Program kontroluje nové verzie automaticky.').is_visible())
     pg.get_by_role('button', name='Skontrolovať aktualizácie').click(); pg.wait_for_timeout(500)
     check('ručná kontrola: Máte najnovšiu verziu', pg.get_by_text('Máte najnovšiu verziu.').is_visible())
+    pg.close()
+
+    # 1b) Vydanie ešte nie je zverejnené (latest.json chýba): nie je to chyba pripojenia
+    pg = page('missing', 60000); about(pg)
+    pg.get_by_role('button', name='Skontrolovať aktualizácie').click(); pg.wait_for_timeout(500)
+    check('chýbajúce vydanie: Máte najnovšiu verziu', pg.get_by_text('Máte najnovšiu verziu.').is_visible())
     pg.close()
 
     # 2) Chyba siete: automaticky ticho, ručne hláška; program nespadne
