@@ -6,6 +6,12 @@
 name: Zostavenie inštalátorov
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Stroj pre macOS (zmeňte, ak GitHub hlási „job was not acquired by Runner“)
+        type: choice
+        default: macos-15-intel
+        options: [macos-15-intel, macos-26-intel, macos-15, macos-26]
   push:
     branches: [main]
 jobs:
@@ -28,7 +34,7 @@ jobs:
           - os: windows-latest
             args: '--bundles nsis'
           # Intel Mac: macos-latest (arm64) mal v 12/2026 opakovane nedostatok strojov; balík je aj tak univerzálny
-          - os: macos-15-intel
+          - os: ${{ inputs.mac || 'macos-15-intel' }}
             args: '--target universal-apple-darwin --bundles app,dmg'
     runs-on: ${{ matrix.os }}
     steps:
