@@ -73,7 +73,7 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 <main id="main"><div class="page">
 <section id="uvod"><h1>Vitajte v pomocníkovi</h1><p>Via.Imagia PDF Editor je prehliadač a editor PDF pre Windows a macOS. Všetko sa spracúva priamo na vašom počítači: dokumenty nikam neodchádzajú, program nepotrebuje internet ani účet.</p><p>Vyberte kapitolu vľavo alebo hľadajte hore. Z aplikácie sa sem dostanete klávesom <b>F1</b> alebo ikonou <b>?</b> v hlavičke. Pomocník sa otvorí na kapitole k režimu, v ktorom práve pracujete.</p><div class="tiles" id="tiles"></div></section>
 <section id="k1-instalacia-a-prve-spustenie" hidden><h1><span>1</span>Inštalácia a prvé spustenie</h1><ol>
-<li>Stiahnite inštalátor pre svoj systém (Windows: <code>.msi</code> alebo <code>.exe</code>, macOS: <code>.dmg</code>).</li>
+<li>Stiahnite inštalátor pre svoj systém z <a href="https://github.com/XXELAJKY/ppffffff/releases/latest">posledného vydania</a> (Windows: <code>…_x64-setup.exe</code>, macOS: <code>….dmg</code>).</li>
 <li>Spustite ho a postupujte podľa sprievodcu.</li>
 <li>Inštalátor zatiaľ nie je digitálne podpísaný, preto systém pri prvom spustení zobrazí varovanie:
    - <strong>Windows (SmartScreen):</strong> kliknite na <strong>Ďalšie informácie</strong> a potom <strong>Spustiť aj tak</strong>.
@@ -206,8 +206,11 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 <p><strong>Vizuálny podpis</strong> je obrázok na strane. Ukazuje podpis, ale nemá právnu váhu elektronického podpisu.</p>
 <ol>
 <li>Kliknite na <strong>Nakresliť podpis…</strong> a podpíšte sa myšou, trackpadom, perom alebo prstom. Vyberte farbu (čierna alebo modré pero) a hrúbku. Voľba <strong>Uložiť na budúce</strong> si podpis zapamätá, takže nabudúce ho len vyberiete.</li>
-<li>Kliknite na <strong>Použiť podpis</strong> a potom kliknite alebo ťahajte obdĺžnik na strane, kam má podpis prísť.</li>
-<li>Namiesto kreslenia môžete zvoliť <strong>Vložiť obrázok podpisu…</strong> a vybrať naskenovaný podpis (PNG alebo JPG).</li>
+<li>Kliknite na <strong>Použiť podpis</strong>. Podpis sa objaví na strane ako objekt, rovnako ako v Náhľade na macOS.</li>
+<li>Myšou ho potiahnite na správne miesto, aj na inú stranu. Veľkosť zmeníte ťahaním za rohy, pomer strán ostane zachovaný.</li>
+<li>Podpis ostáva objektom, kým dokument neuložíte. Kliknutím ho kedykoľvek znova vyberiete, posuniete alebo zväčšíte. Vybraný podpis odstránite klávesom <strong>Delete</strong> alebo tlačidlom <strong>×</strong>. Do PDF sa zapíše pri <strong>Uložiť</strong> (aj pri tlači alebo inej úprave dokumentu). Tlačidlom Späť ho potom vrátite.</li>
+<li>Uložené podpisy sú priamo v lište ako náhľady (<strong>Moje podpisy</strong>). Kliknutím na náhľad podpis hneď vložíte ako objekt, bez otvárania okna. Takto môžete vložiť aj viac podpisov.</li>
+<li>Namiesto kreslenia môžete zvoliť <strong>Vložiť obrázok podpisu…</strong> a vybrať naskenovaný podpis (PNG alebo JPG). Aj ten sa vloží ako objekt.</li>
 </ol>
 <figure><img src="obrazky/09-podpis-kreslenie.png" alt="Kreslenie podpisu" loading="lazy"><figcaption>Kreslenie podpisu</figcaption></figure>
 <p><strong>Podpis certifikátom</strong> vloží do dokumentu kryptografický podpis, ktorý odhalí akúkoľvek neskoršiu zmenu.</p>
@@ -300,6 +303,7 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 <figure><img src="obrazky/19-vlastnosti.png" alt="Vlastnosti dokumentu" loading="lazy"><figcaption>Vlastnosti dokumentu</figcaption></figure>
 <p><strong>O programe</strong> ukáže verziu, autora (VIAIMAGIA.COM) a QR kód, ktorým môžete podporiť ďalší vývoj.</p>
 <figure><img src="obrazky/20-o-programe.png" alt="O programe" loading="lazy"><figcaption>O programe</figcaption></figure>
+<p><strong>Aktualizácie</strong> si program hľadá sám: minútu po spustení a potom každé štyri hodiny sa pozrie, či je na GitHube novšia verzia. Ak je, stiahne ju na pozadí a v stavovom riadku dole sa objaví <strong>Nová verzia … je pripravená · Nainštalovať</strong>. Po kliknutí sa program zavrie, nová verzia sa nainštaluje bez ďalších otázok a program sa znova spustí. Ak máte neuložené zmeny, program sa najprv opýta. Nastavenia, uložené podpisy a vzhľad ostávajú. Ručne skontrolujete novú verziu tlačidlom <strong>Skontrolovať aktualizácie</strong> v okne <strong>O programe</strong>. Program pritom o vás nič neposiela, len stiahne verejný súbor s číslom verzie.</p>
 <p><strong>Pomocník</strong> otvoríte klávesom <strong>F1</strong> alebo ikonou <strong>?</strong> v hlavičke. Zobrazí sa na pravej strane okna vedľa dokumentu, rovno na kapitole k režimu, v ktorom práve pracujete. Má obsah, hľadanie a funguje bez internetu. Tlačidlom so šípkami ho roztiahnete na celú šírku, krížikom alebo klávesom <strong>Esc</strong> ho zavriete.</p>
 <figure><img src="obrazky/23-pomocnik.png" alt="Pomocník vedľa dokumentu" loading="lazy"><figcaption>Pomocník vedľa dokumentu</figcaption></figure></section><section id="k15-klavesove-skratky" hidden><h1><span>15</span>Klávesové skratky</h1><p>Na Macu namiesto <strong>Ctrl</strong> používajte <strong>⌘</strong>.</p>
 <div class="tw"><table>

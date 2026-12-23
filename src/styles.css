@@ -231,6 +231,13 @@ button{cursor:pointer}
 .about .ab-logo span{color:var(--acc)}
 .about .ab-name{font-size:15px;color:var(--muted);margin-top:2px}
 .about .ab-ver{display:inline-block;margin-top:8px;font-size:12px;padding:2px 10px;border-radius:99px;background:var(--acc-t);color:var(--acc)}
+.about .ab-upd{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.about .ab-upd.bad span{color:var(--bad)}
+.upd-st{color:var(--acc)}
+.upd-pill{border:0;border-radius:99px;padding:2px 10px;font:inherit;font-size:12px;background:var(--acc);color:#fff;cursor:pointer;line-height:18px}
+.upd-pill:hover{background:var(--acc-d)}
+:root[data-theme=dark] .upd-pill{color:#0B121A}
+:root[data-theme=dark] .upd-pill:hover{background:var(--acc-l);color:#fff}
 .about .ab-desc{color:var(--muted);text-align:center;margin:0 0 14px}
 .about .ab-credits{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 16px}
 .about .ab-credits dt{color:var(--muted)}
