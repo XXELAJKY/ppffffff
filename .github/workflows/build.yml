@@ -12,6 +12,10 @@ on:
         type: choice
         default: macos-15-intel
         options: [macos-15-intel, macos-26-intel, macos-15, macos-26]
+      zverejnit:
+        description: Zverejniť ako vydanie a ponúknuť ho všetkým cez automatické aktualizácie
+        type: boolean
+        default: false
   push:
     branches: [main]
 jobs:
@@ -87,7 +91,8 @@ jobs:
             src-tauri/target/**/release/bundle/dmg/*.dmg
 
   zverejnenie:
-    # Zverejní vydanie len ak prešli obe zostavenia a existujú podpísané balíky aktualizácií.
+    # Zverejní vydanie len na výslovnú voľbu „zverejnit“, ak prešli obe zostavenia a existujú podpísané balíky aktualizácií.
+    if: inputs.zverejnit
     needs: [build]
     runs-on: ubuntu-latest
     permissions: { contents: write }
