@@ -1,5 +1,7 @@
 use tauri::ipc::Response;
 
+mod custom;
+
 const READ_EXT: &[&str] = &["pdf", "p12", "pfx", "png", "jpg", "jpeg"];
 const WRITE_EXT: &[&str] = &["pdf", "png", "jpg", "jpeg", "zip", "txt", "docx"];
 
@@ -71,7 +73,8 @@ pub fn run() {
             _app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, print_window])
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, print_window,
+            custom::custom_exists, custom::custom_read, custom::custom_log, custom::custom_open_link])
         .build(tauri::generate_context!())
         .expect("chyba pri vytváraní aplikácie");
 

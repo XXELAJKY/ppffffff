@@ -2,7 +2,7 @@
 
 Ľahká desktopová náhrada Adobe Acrobat Pro pre Windows a macOS. Všetko beží lokálne, žiadne dáta neopúšťajú počítač a program nepotrebuje internet ani účet.
 
-Verzia **0.7.3**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a validácia PDF/A.
+Verzia **0.9.0**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a validácia PDF/A.
 
 **Používateľská príručka so snímkami obrazovky:** [docs/prirucka/PRIRUCKA.md](docs/prirucka/PRIRUCKA.md)
 
@@ -24,6 +24,7 @@ Verzia **0.7.3**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a valid�
 | O programe | autor VIAIMAGIA.COM, vývoj s pomocou Claude AI (Anthropic), QR kód Buy Me a Coffee |
 | Nástroje | porovnanie dvoch PDF, zmenšenie veľkosti, odstránenie metadát, export strán do PNG/JPG |
 | Vzhľad | dizajn Via.Imagia: navy hlavička s logom, ikony, lišta nástrojov v jednom riadku, plávajúca navigácia strán a priblíženia, skrývateľný pravý panel, svetlé a tmavé rozhranie; druhá téma v štýle Microsoft 365 s pásom nástrojov (prepínač v hlavičke) |
+| Firemná verzia | voliteľný priečinok `custom/` s témou, logom a údajmi do okna O programe; návod a vzor sú v [custom-example/](custom-example/README.md) |
 | Všeobecne | späť/znova (Ctrl/⌘+Z, Ctrl/⌘+Y), uložiť (Ctrl/⌘+S), uložiť ako, ochrana pred stratou neuložených zmien |
 
 ## Technológia
@@ -78,6 +79,8 @@ python3 tests/e2e_v06.py      # OCR po riadkoch, úprava po OCR, uloženie ako W
 python3 tests/e2e_v062.py     # úprava PDF chráneného len heslom vlastníka
 python3 tests/e2e_v05.py      # nahradenie textu
 python3 tests/e2e_v07_pomocnik.py  # pomocník (F1, ikona ?, hľadanie)
+python3 tests/e2e_v080.py     # automatické aktualizácie
+python3 tests/e2e_v090.py     # priečinok custom/ (firemná verzia)
 ```
 Potrebné: `playwright`, `pypdf`, `reportlab`, `pillow`, `pyhanko`, `poppler-utils`, `qpdf`.
 
@@ -87,7 +90,6 @@ Potrebné: `playwright`, `pypdf`, `reportlab`, `pillow`, `pyhanko`, `poppler-uti
 
 - Natívne zostavenie Windows a macOS nebolo v tomto prostredí možné spustiť ani vyskúšať. Rust časť je skontrolovaná kompilátorom pre Windows. Kód špecifický pre macOS (otvorenie dvojklikom z Findera, natívna tlač) overený nie je.
 - Inštalátor nie je podpísaný. Windows SmartScreen a macOS Gatekeeper preto pri prvom spustení zobrazia varovanie. Pre firemné nasadenie treba code-signing certifikát a notarizáciu pre macOS.
-- Automatická aktualizácia nie je implementovaná.
 
 **Digitálny podpis**
 

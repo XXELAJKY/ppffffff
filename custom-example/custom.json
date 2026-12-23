@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "theme": {
+    "name": "Vzorová téma",
+    "layout": "via",
+    "light": {
+      "background": "#F5F5F2",
+      "panel": "#FFFFFF",
+      "toolbar": "#FAFAF7",
+      "workspace": "#E7E7E1",
+      "border": "#DCDCD4",
+      "inputBorder": "#C4C4BA",
+      "text": "#23261F",
+      "textMuted": "#5F6458",
+      "accent": "#3F6B3A",
+      "accentText": "#FFFFFF",
+      "accentSoft": "#E6EFE4",
+      "accentLine": "#A9C4A4",
+      "accentStrong": "#2B4B27",
+      "success": "#107C10",
+      "danger": "#A4262C",
+      "header": "#2E3A2B",
+      "headerText": "#FFFFFF",
+      "headerTextMuted": "#C3CDBF"
+    },
+    "dark": {
+      "background": "#161915",
+      "panel": "#1F231E",
+      "toolbar": "#1A1E19",
+      "workspace": "#101310",
+      "border": "#363C34",
+      "inputBorder": "#4A5247",
+      "text": "#E9EDE6",
+      "textMuted": "#A3AC9E",
+      "accent": "#8CC084",
+      "accentText": "#14210F",
+      "accentSoft": "#263A23",
+      "accentLine": "#4C6F47",
+      "accentStrong": "#B5DDAF",
+      "success": "#6FD49A",
+      "danger": "#FF8A80",
+      "header": "#1B241A",
+      "headerText": "#FFFFFF",
+      "headerTextMuted": "#A9B6A5"
+    },
+    "header": {
+      "title": "Vzorová firma",
+      "subtitle": "PDF Editor",
+      "logo": "logo-hlavicka.svg"
+    }
+  },
+  "about": {
+    "title": "Vzorová firma",
+    "subtitle": "PDF Editor",
+    "logo": "logo.svg",
+    "logoDark": "logo-hlavicka.svg",
+    "description": "Prehliadač a editor PDF pre zamestnancov. Všetko sa spracúva lokálne, dokumenty nikam neodchádzajú.",
+    "credits": [
+      { "label": "Autor", "value": "Meno Priezvisko" },
+      { "label": "Web", "value": "example.com", "url": "https://example.com" },
+      { "label": "Podpora", "value": "podpora@example.com", "url": "mailto:podpora@example.com" }
+    ],
+    "copyright": "© 2026 Vzorová firma",
+    "showSupport": false
+  }
+}

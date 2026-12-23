@@ -58,6 +58,11 @@ jobs:
           else
             npx tauri build ${{ matrix.args }}
           fi
+      - name: Skúška na skutočnom systéme (custom/ a aktualizácia)
+        # potrebuje podpísaný balík aktualizácie pre macOS, bez kľúča sa preskočí
+        if: startsWith(matrix.os, 'windows') || hashFiles('src-tauri/target/**/bundle/macos/*.app.tar.gz') != ''
+        timeout-minutes: 15
+        run: node tests/native_custom.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: instalator-${{ matrix.os }}
