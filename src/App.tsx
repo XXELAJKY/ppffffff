@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { openAux, PasswordCancelled, PdfController } from './engine/controller';
 import { clearPrintRoot, printDocument } from './engine/print';
@@ -13,7 +13,8 @@ import { parseRanges } from './ops/ranges';
 import { CompareDialog, FindMarksDialog, OcrDialog, RedactApplyDialog, ReplaceDialog, SaveAsDialog, type OcrParams, type RedactParams, type ReplaceParams, type SaveFormat } from './components/Dialogs3';
 import { exportDocx, exportTxt } from './ops/textexport';
 import { AboutDialog, APP_VERSION } from './components/About';
-import { Icon, Logo, type IconName } from './components/Icons';
+import { applyCustomColors, type Custom, type Layout } from './custom';
+import { HeaderBrand, Icon, type IconName } from './components/Icons';
 import HelpPanel, { helpChapter } from './components/HelpPanel';
 import { applyReplace, planReplace, textItemAt, type ReplaceItem } from './ops/textedit';
 import { PDFDocument, PDFName } from 'pdf-lib';
@@ -36,7 +37,7 @@ void _g;
 
 type Side = 'th' | 'bm' | null;
 type Theme = 'light' | 'dark';
-type Ui = 'via' | 'm365';
+type Ui = Layout | 'custom';
 type Mode = 'view' | 'comment' | 'pages' | 'forms' | 'sign' | 'protect' | 'redact' | 'ocr' | 'tools' | 'edit';
 
 const ZOOMS: [string, string][] = [
@@ -81,7 +82,15 @@ function friendly(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-function initialUi(): Ui {
+function initialUi(custom: Custom | null): Ui {
+  if (custom?.theme) {
+    // vlastná téma je predvolená, kým si používateľ sám nevyberie inú
+    try {
+      const s = localStorage.getItem('via-custom-ui');
+      if (s === 'via' || s === 'm365') return s;
+    } catch { /* úložisko nemusí byť dostupné */ }
+    return 'custom';
+  }
   try { return localStorage.getItem('via-ui') === 'm365' ? 'm365' : 'via'; } catch { return 'via'; }
 }
 
@@ -108,7 +117,7 @@ type Req =
   | { k: 'password'; wrong: boolean; resolve: (v: string | null) => void };
 type Pending = { kind: 'image'; data: Uint8Array; mime: 'image/png' | 'image/jpeg' } | { kind: 'cert'; p: CertSignParams };
 
-export default function App() {
+export default function App({ custom }: { custom: Custom | null }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -131,7 +140,9 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [find, setFind] = useState<{ cur: number; total: number; notFound: boolean }>({ cur: 0, total: 0, notFound: false });
   const [theme, setTheme] = useState<Theme>(initialTheme);
-  const [ui, setUi] = useState<Ui>(initialUi);
+  const [ui, setUi] = useState<Ui>(() => initialUi(custom));
+  const ownTheme = ui === 'custom' ? custom?.theme ?? null : null;
+  const layout: Layout = ownTheme ? ownTheme.layout : ui === 'm365' ? 'm365' : 'via';
   const [darkPages, setDarkPages] = useState(false);
   const [editPerm, setEditPerm] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -178,9 +189,25 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    document.documentElement.dataset.ui = ui;
+    document.documentElement.dataset.ui = layout;
+    // s vlastnou témou sa voľba pamätá zvlášť, aby po odstránení custom/ platila pôvodná
+    if (custom?.theme) return;
     try { localStorage.setItem('via-ui', ui); } catch { /* ignoruj */ }
-  }, [ui]);
+  }, [ui, layout, custom]);
+
+  useLayoutEffect(() => {
+    if (!custom?.theme) return;
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.ui = layout;
+    applyCustomColors(ownTheme, theme === 'dark');
+  }, [custom, ownTheme, layout, theme]);
+
+  const uiNames: Record<Ui, string> = { via: 'Via', m365: 'Microsoft 365', custom: custom?.theme?.name ?? '' };
+  const nextUi: Ui = ui === 'via' ? 'm365' : ui === 'm365' && custom?.theme ? 'custom' : 'via';
+  const switchUi = () => {
+    setUi(nextUi);
+    if (custom?.theme) try { localStorage.setItem('via-custom-ui', nextUi); } catch { /* ignoruj */ }
+  };
 
   /* ------- požiadavky na dialógy (promise) ------- */
   const ask = useCallback(
@@ -1183,7 +1210,7 @@ export default function App() {
       onDrop={onDrop}
     >
       <header className="tb">
-        <div className="logo"><Logo /><div><b>Via.Imagia</b><small>PDF Editor</small></div></div>
+        <HeaderBrand header={ownTheme?.header ?? null} dark={theme === 'dark'} />
         <div className="dtab" title={name ? (dirty ? `${name} – neuložené zmeny` : name) : undefined}>
           {dirty && <i className="dot" aria-label="Neuložené zmeny" />}<span>{name || 'Žiadny dokument'}</span>
         </div>
@@ -1221,7 +1248,7 @@ export default function App() {
         {iconBtn('Tlačiť', 'print', doPrint, { disabled: !doc, title: 'Tlačiť (Ctrl+P)', cls: 'hi' })}
         {iconBtn('Vlastnosti', 'props', () => setDlg({ k: 'props' }), { disabled: !doc, title: 'Vlastnosti dokumentu', cls: 'hi' })}
         {iconBtn(theme === 'dark' ? 'Svetlé rozhranie' : 'Tmavé rozhranie', theme === 'dark' ? 'sun' : 'moon', () => setTheme(theme === 'dark' ? 'light' : 'dark'), { cls: 'hi' })}
-        {iconBtn(ui === 'm365' ? 'Vzhľad Via' : 'Vzhľad Microsoft 365', 'layout', () => setUi(ui === 'm365' ? 'via' : 'm365'), { cls: 'hi', title: ui === 'm365' ? 'Prepnúť na vzhľad Via' : 'Prepnúť na vzhľad v štýle Microsoft 365 (pás nástrojov)' })}
+        {iconBtn(`Vzhľad ${uiNames[nextUi]}`, 'layout', switchUi, { cls: 'hi', title: nextUi === 'm365' ? 'Prepnúť na vzhľad v štýle Microsoft 365 (pás nástrojov)' : `Prepnúť na vzhľad ${uiNames[nextUi]}` })}
         {iconBtn('Pomocník', 'help', () => setHelp(help === null ? helpChapter(mode, !!doc) : null), { cls: 'hi', pressed: help !== null, title: 'Pomocník (F1)' })}
         {iconBtn('O programe', 'info', () => setDlg({ k: 'about' }), { cls: 'hi' })}
       </header>
@@ -1237,7 +1264,7 @@ export default function App() {
         ))}
       </nav>
 
-      {doc && (mode !== 'view' || ui === 'm365') && (
+      {doc && (mode !== 'view' || layout === 'm365') && (
       <div className="ctx" role="toolbar" aria-label="Nástroje režimu">
         {mode === 'view' && (
           <>
@@ -1612,7 +1639,7 @@ export default function App() {
           </button>
         )}
         {upd.k === 'installing' && <span className="upd-st">Inštaluje sa verzia {upd.version}…</span>}
-        <span>Verzia {APP_VERSION} · © 2026 VIAIMAGIA.COM &amp; Claude</span>
+        <span>Verzia {APP_VERSION} · {custom?.about?.copyright || <>© 2026 VIAIMAGIA.COM &amp; Claude</>}</span>
       </footer>
 
       {req?.k === 'password' && <PasswordDialog wrong={req.wrong} onSubmit={(v) => { req.resolve(v); setReq(null); }} />}
@@ -1634,7 +1661,7 @@ export default function App() {
       {dlg?.k === 'sigs' && <SigListDialog list={dlg.list} onClose={() => setDlg(null)} />}
       {dlg?.k === 'protect' && <ProtectDialog current={s?.protect} onClose={() => setDlg(null)} onApply={applyProtect} />}
       {dlg?.k === 'export' && <ExportImagesDialog total={pages} current={page} onClose={() => setDlg(null)} onExport={doExport} />}
-      {dlg?.k === 'about' && <AboutDialog onClose={() => setDlg(null)} onInstall={() => { setDlg(null); void doInstallUpdate(); }} />}
+      {dlg?.k === 'about' && <AboutDialog custom={custom?.about ?? null} dark={theme === 'dark'} onClose={() => setDlg(null)} onInstall={() => { setDlg(null); void doInstallUpdate(); }} />}
       {dlg?.k === 'saveas' && <SaveAsDialog onClose={() => setDlg(null)} onSave={doSaveAs} />}
       {dlg?.k === 'ocr' && <OcrDialog total={pages} current={page} langs={OCR_LANGS} onClose={() => setDlg(null)} onRun={doOcr} />}
       {dlg?.k === 'replace' && <ReplaceDialog current={page} onClose={() => setDlg(null)} onRun={doReplace} />}

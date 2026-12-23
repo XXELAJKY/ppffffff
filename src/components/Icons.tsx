@@ -1,3 +1,4 @@
+import type { CustomHeader } from '../custom';
 /* Čiarové ikony 24×24 podľa dizajnu Via (ťah 1,8, zaoblené konce). Vlastná sada, žiadna knižnica. */
 const P = {
   open: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
@@ -70,5 +71,18 @@ export function Logo() {
       <circle cx="15" cy="15" r="5" fill="#0A9BB0" />
       <circle cx="23.5" cy="6.5" r="3" fill="#E6007E" />
     </svg>
+  );
+}
+
+/** Logo a názov v hlavičke; vlastná téma ich môže nahradiť (prázdny text sa nezobrazí). */
+export function HeaderBrand({ header, dark }: { header: CustomHeader | null; dark: boolean }) {
+  const logo = (dark && header?.logoDark) || header?.logo;
+  const title = header?.title ?? 'Via.Imagia';
+  const subtitle = header?.subtitle ?? 'PDF Editor';
+  return (
+    <div className="logo">
+      {logo ? <img className="logo-img" src={logo} alt={title ? '' : 'Logo'} /> : <Logo />}
+      {(title || subtitle) && <div>{title && <b>{title}</b>}{subtitle && <small>{subtitle}</small>}</div>}
+    </div>
   );
 }

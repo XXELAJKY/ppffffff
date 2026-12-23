@@ -327,3 +327,24 @@ button{cursor:pointer}
 .fsig:hover{outline:1px dashed var(--acc-l,#9FD3DC);outline-offset:2px}
 .fsig.sel{outline:1.5px dashed var(--acc);outline-offset:2px}
 .fsig .fs-del{position:absolute;top:-30px;right:-8px;width:22px;height:22px;border-radius:50%;border:0;background:var(--bad,#A4262C);color:#fff;font-size:15px;line-height:22px;padding:0;cursor:pointer}
+
+/* ---- vlastná téma z priečinka custom/ (premenné nastavuje src/custom.ts; bez nej sa neprejaví) ---- */
+.logo .logo-img{height:30px;max-width:180px;object-fit:contain}
+.about .ab-img{display:block;margin:0 auto 8px;max-width:240px;max-height:80px;object-fit:contain}
+:root[data-custom] .tb,:root[data-custom] .hb,:root[data-custom] .ib.hi,:root[data-custom] .ib.hi:hover:not(:disabled){color:var(--on-navy)}
+:root[data-custom] .hb:hover:not(:disabled),:root[data-custom] .ib.hi:hover:not(:disabled){background:color-mix(in srgb,var(--on-navy) 12%,transparent)}
+:root[data-custom] .dtab{background:color-mix(in srgb,var(--on-navy) 10%,transparent)}
+:root[data-custom] .hsep{background:color-mix(in srgb,var(--on-navy) 18%,transparent)}
+:root[data-custom][data-ui=via] .srch{background:color-mix(in srgb,var(--on-navy) 10%,transparent)}
+:root[data-custom][data-ui=via] .srch:focus-within{background:color-mix(in srgb,var(--on-navy) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--on-navy) 35%,transparent)}
+:root[data-custom][data-ui=via] .srch input,:root[data-custom][data-ui=via] .sb-nav{color:var(--on-navy)}
+:root[data-custom][data-ui=via] .sb-nav:hover:not(:disabled){background:color-mix(in srgb,var(--on-navy) 14%,transparent)}
+:root[data-custom][data-ui=via] .hb.pri,:root[data-custom][data-ui=via] .hb.pri:hover:not(:disabled){background:var(--acc);color:var(--on-acc)}
+:root[data-custom][data-ui=via] .hb.pri.more{border-left-color:color-mix(in srgb,var(--on-acc) 30%,transparent)}
+:root[data-custom][data-ui=m365] .hb.pri{background:color-mix(in srgb,var(--on-navy) 16%,transparent)}
+:root[data-custom][data-ui=m365] .hb.pri:hover:not(:disabled){background:color-mix(in srgb,var(--on-navy) 26%,transparent)}
+:root[data-custom] .btn.pri,:root[data-custom] .btn.pri:hover:not(:disabled),:root[data-custom][data-ui=via] .ctx .btn.pri,:root[data-custom] .upd-pill,:root[data-custom] .upd-pill:hover{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+:root[data-custom][data-ui=m365] .ctx .btn.pri,:root[data-custom][data-ui=m365] .ctx .btn.pri:hover:not(:disabled){background:transparent;color:var(--text)}
+:root[data-custom] .btn.pri:hover:not(:disabled),:root[data-custom] .upd-pill:hover,:root[data-custom][data-ui=via] .hb.pri:hover:not(:disabled){filter:brightness(1.1)}
+:root[data-custom] .fsig .fs-tip{color:var(--on-navy)}
+:root[data-custom][data-ui=m365] .srch{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--on-navy) 25%,transparent)}

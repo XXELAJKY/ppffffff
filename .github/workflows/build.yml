@@ -6,6 +6,16 @@
 name: Zostavenie inštalátorov
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Stroj pre macOS (zmeňte, ak GitHub hlási „job was not acquired by Runner“)
+        type: choice
+        default: macos-15-intel
+        options: [macos-15-intel, macos-26-intel, macos-15, macos-26]
+      zverejnit:
+        description: Zverejniť ako vydanie a ponúknuť ho všetkým cez automatické aktualizácie
+        type: boolean
+        default: false
   push:
     branches: [main]
 jobs:
@@ -28,7 +38,7 @@ jobs:
           - os: windows-latest
             args: '--bundles nsis'
           # Intel Mac: macos-latest (arm64) mal v 12/2026 opakovane nedostatok strojov; balík je aj tak univerzálny
-          - os: macos-15-intel
+          - os: ${{ inputs.mac || 'macos-15-intel' }}
             args: '--target universal-apple-darwin --bundles app,dmg'
     runs-on: ${{ matrix.os }}
     steps:
@@ -58,6 +68,11 @@ jobs:
           else
             npx tauri build ${{ matrix.args }}
           fi
+      - name: Skúška na skutočnom systéme (custom/ a aktualizácia)
+        # potrebuje podpísaný balík aktualizácie pre macOS, bez kľúča sa preskočí
+        if: startsWith(matrix.os, 'windows') || hashFiles('src-tauri/target/**/bundle/macos/*.app.tar.gz') != ''
+        timeout-minutes: 15
+        run: node tests/native_custom.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: instalator-${{ matrix.os }}
@@ -76,7 +91,8 @@ jobs:
             src-tauri/target/**/release/bundle/dmg/*.dmg
 
   zverejnenie:
-    # Zverejní vydanie len ak prešli obe zostavenia a existujú podpísané balíky aktualizácií.
+    # Zverejní vydanie len na výslovnú voľbu „zverejnit“, ak prešli obe zostavenia a existujú podpísané balíky aktualizácií.
+    if: inputs.zverejnit
     needs: [build]
     runs-on: ubuntu-latest
     permissions: { contents: write }
