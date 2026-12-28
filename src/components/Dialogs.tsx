@@ -133,7 +133,7 @@ export function ConfirmDialog(props: {
         </>
       }
     >
-      <p>{props.text}</p>
+      <p style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{props.text}</p>
     </Modal>
   );
 }

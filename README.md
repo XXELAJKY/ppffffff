@@ -2,7 +2,7 @@
 
 Ľahká desktopová náhrada Adobe Acrobat Pro pre Windows a macOS. Všetko beží lokálne, žiadne dáta neopúšťajú počítač a program nepotrebuje internet ani účet.
 
-Verzia **0.9.0**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a validácia PDF/A.
+Verzia **0.9.1**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a validácia PDF/A.
 
 **Používateľská príručka so snímkami obrazovky:** [docs/prirucka/PRIRUCKA.md](docs/prirucka/PRIRUCKA.md)
 
@@ -81,6 +81,7 @@ python3 tests/e2e_v05.py      # nahradenie textu
 python3 tests/e2e_v07_pomocnik.py  # pomocník (F1, ikona ?, hľadanie)
 python3 tests/e2e_v080.py     # automatické aktualizácie
 python3 tests/e2e_v090.py     # priečinok custom/ (firemná verzia)
+python3 tests/e2e_v091.py     # webové odkazy v dokumente
 ```
 Potrebné: `playwright`, `pypdf`, `reportlab`, `pillow`, `pyhanko`, `poppler-utils`, `qpdf`.
 

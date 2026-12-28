@@ -56,6 +56,33 @@ fn startup_file() -> Option<String> {
         .find(|a| a.to_lowercase().ends_with(".pdf"))
 }
 
+/// Odkaz z PDF: povolené sú len webové a e-mailové adresy.
+fn document_link_allowed(url: &str) -> bool {
+    tauri::Url::parse(url).is_ok_and(|u| matches!(u.scheme(), "http" | "https" | "mailto"))
+}
+
+#[tauri::command]
+fn open_document_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if !document_link_allowed(&url) {
+        return Err("nepodporovaný typ odkazu".into());
+    }
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Okno programu smie zobrazovať len samotný program, nikdy nie webovú stránku.
+fn navigation_allowed(url: &tauri::Url) -> bool {
+    match url.scheme() {
+        "tauri" | "about" | "blob" | "data" => true,
+        "http" | "https" => match url.host_str() {
+            Some("tauri.localhost") => true,
+            Some("localhost") => cfg!(debug_assertions), // vývojový server
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
 /// Natívny tlačový dialóg okna.
 #[tauri::command]
 fn print_window(window: tauri::WebviewWindow) -> Result<(), String> {
@@ -67,13 +94,18 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry>::new("navigacia")
+                .on_navigation(|_, url| navigation_allowed(url))
+                .build(),
+        )
         .setup(|_app| {
             // Automatické aktualizácie z GitHub Releases (podpis overený verejným kľúčom z tauri.conf.json).
             #[cfg(desktop)]
             _app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, print_window,
+        .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, print_window, open_document_link,
             custom::custom_exists, custom::custom_read, custom::custom_log, custom::custom_open_link])
         .build(tauri::generate_context!())
         .expect("chyba pri vytváraní aplikácie");
@@ -90,4 +122,29 @@ pub fn run() {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn okno_ostane_v_programe() {
+        let ok = |u: &str| navigation_allowed(&tauri::Url::parse(u).unwrap());
+        assert!(ok("tauri://localhost/index.html"));
+        assert!(ok("http://tauri.localhost/help/index.html?theme=dark#k3"));
+        assert!(ok("about:blank"));
+        for u in ["https://example.com/", "http://example.com/", "http://tauri.localhost.example.com/", "file:///C:/x.html"] {
+            assert!(!ok(u), "{u}");
+        }
+    }
+
+    #[test]
+    fn odkazy_z_dokumentu() {
+        assert!(document_link_allowed("https://example.com/a?b=c"));
+        assert!(document_link_allowed("mailto:a@example.com"));
+        for u in ["file:///C:/Windows/System32/calc.exe", "javascript:alert(1)", "calc.exe", "ms-settings:", ""] {
+            assert!(!document_link_allowed(u), "{u}");
+        }
+    }
 }

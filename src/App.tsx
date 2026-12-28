@@ -3,7 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { openAux, PasswordCancelled, PdfController } from './engine/controller';
 import { clearPrintRoot, printDocument } from './engine/print';
 import { ToolLayer, type Tool, type ToolHost } from './engine/tools';
-import { listenExternalOpen, pickFiles, pickPdf, readFile, saveFile, saveFiles, type PickedFile } from './platform';
+import { listenExternalOpen, openDocumentLink, pickFiles, pickPdf, readFile, saveFile, saveFiles, type PickedFile } from './platform';
 import { Session, type Protect } from './session';
 import { addAnnotations, removeAnnotation, setAnnotationText, type NewAnnot, type RGB } from './ops/annots';
 import { decrypt, encrypt, isEncrypted, optimize } from './ops/qpdf';
@@ -242,11 +242,41 @@ export default function App({ custom }: { custom: Custom | null }) {
     return r.doc;
   }, [askPassword]);
 
+  /** Odkaz z dokumentu otvorí v predvolenom prehliadači, až keď používateľ uvidí celú adresu a potvrdí ju. */
+  const openDocLink = async (url: string) => {
+    if (!/^(https?|mailto):/i.test(url)) {
+      setError(`Tento typ odkazu program neotvára: ${url}`);
+      return;
+    }
+    const mail = /^mailto:/i.test(url);
+    const r = await confirm({
+      title: 'Otvoriť odkaz z dokumentu',
+      text: `${mail ? 'Odkaz sa otvorí v poštovom programe' : 'Odkaz sa otvorí v internetovom prehliadači'}, dokument ostane otvorený:\n${url}`,
+      ok: 'Otvoriť',
+    });
+    if (r !== 'ok') return;
+    try { await openDocumentLink(url); } catch (e) { setError(`Odkaz sa nepodarilo otvoriť: ${String(e)}`); }
+  };
+  const openDocLinkRef = useRef(openDocLink);
+  openDocLinkRef.current = openDocLink;
+
   /* ------- ovládač pdf.js a nástroje ------- */
   const emitRef = useRef<(list: NewAnnot[], label: string) => void>(() => {});
   useEffect(() => {
     const c = new PdfController(scrollRef.current!, viewerRef.current!);
     ctl.current = c;
+    // Webový odkaz v PDF by inak nahradil celé okno programu a neuložené zmeny by sa stratili.
+    const onLink = (e: MouseEvent) => {
+      const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
+      const url = a?.getAttribute('href') ?? '';
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) return; // odkaz vnútri dokumentu rieši pdf.js
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.button < 2) void openDocLinkRef.current(url);
+    };
+    const viewerEl = viewerRef.current!;
+    viewerEl.addEventListener('click', onLink, true);
+    viewerEl.addEventListener('auxclick', onLink, true);
     c.eventBus.on('pagesinit', () => {
       const v = pending.current;
       pending.current = null;
