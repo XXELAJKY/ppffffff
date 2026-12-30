@@ -24,4 +24,8 @@ for (const l of ['eng', 'slk', 'ces']) cpSync(`${nm}/@tesseract.js-data/${l}/4.0
 reset('public/fonts');
 cpSync(`${nm}/dejavu-fonts-ttf/ttf/DejaVuSans.ttf`, 'public/fonts/DejaVuSans.ttf');
 cpSync(`${nm}/dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf`, 'public/fonts/DejaVuSans-Bold.ttf');
+// Pomocník (offline príručka): vygenerovaná stránka + snímky obrazovky
+reset('public/help');
+cpSync('docs/prirucka/pomocnik', 'public/help', { recursive: true });
+cpSync('docs/prirucka/obrazky', 'public/help/obrazky', { recursive: true });
 console.log('assets copied to public/');

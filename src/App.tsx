@@ -12,12 +12,16 @@ import { findMarks, redact, type Mark } from './ops/redact';
 import { parseRanges } from './ops/ranges';
 import { CompareDialog, FindMarksDialog, OcrDialog, RedactApplyDialog, ReplaceDialog, SaveAsDialog, type OcrParams, type RedactParams, type ReplaceParams, type SaveFormat } from './components/Dialogs3';
 import { exportDocx, exportTxt } from './ops/textexport';
-import { AboutDialog } from './components/About';
+import { AboutDialog, APP_VERSION } from './components/About';
+import { Icon, Logo, type IconName } from './components/Icons';
+import HelpPanel, { helpChapter } from './components/HelpPanel';
 import { applyReplace, planReplace, textItemAt, type ReplaceItem } from './ops/textedit';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { addField, clearForm, flattenForm } from './ops/forms';
 import { placeImage, signPdf, verifySignatures, type SigStatus } from './ops/sign';
-import { CertSignDialog, ExportImagesDialog, ProtectDialog, SigListDialog, SignDrawDialog, type CertSignParams, type ExportParams } from './components/Dialogs2';
+import { CertSignDialog, ExportImagesDialog, ProtectDialog, SigListDialog, SignDrawDialog, loadSigs, type CertSignParams, type ExportParams, type SavedSig } from './components/Dialogs2';
+import { SigLayer, dataUrlBytes, floatingRect, makeFloating, type Floating } from './components/FloatingSig';
+import { createPortal } from 'react-dom';
 import { groupsOfN as _g, insertBlank, keepPages, mergeFiles, rotatePages, splitByRanges, type MergeItem } from './ops/pages';
 import Thumbnails from './components/Thumbnails';
 import Outline from './components/Outline';
@@ -31,6 +35,7 @@ void _g;
 
 type Side = 'th' | 'bm' | null;
 type Theme = 'light' | 'dark';
+type Ui = 'via' | 'm365';
 type Mode = 'view' | 'comment' | 'pages' | 'forms' | 'sign' | 'protect' | 'redact' | 'ocr' | 'tools' | 'edit';
 
 const ZOOMS: [string, string][] = [
@@ -40,17 +45,17 @@ const ZOOMS: [string, string][] = [
   ['1.5', '150 %'], ['2', '200 %'], ['3', '300 %'], ['4', '400 %'],
 ];
 
-const MODES: [string, Mode | '', string?][] = [
-  ['Zobrazenie', 'view'],
-  ['Komentáre', 'comment'],
-  ['Strany', 'pages'],
-  ['Formuláre', 'forms'],
-  ['Podpis', 'sign'],
-  ['Ochrana', 'protect'],
-  ['Upraviť text', 'edit'],
-  ['Redakcia', 'redact'],
-  ['OCR', 'ocr'],
-  ['Nástroje', 'tools'],
+const MODES: { label: string; id: Mode; icon: IconName; gap?: boolean; title: string }[] = [
+  { label: 'Čítať', id: 'view', icon: 'eye', title: 'Čítanie' },
+  { label: 'Komentáre', id: 'comment', icon: 'comment', gap: true, title: 'Komentáre' },
+  { label: 'Upraviť text', id: 'edit', icon: 'text', title: 'Úprava textu' },
+  { label: 'Formuláre', id: 'forms', icon: 'form', title: 'Formuláre' },
+  { label: 'Podpis', id: 'sign', icon: 'sign', title: 'Podpis' },
+  { label: 'Strany', id: 'pages', icon: 'pages', gap: true, title: 'Správa strán' },
+  { label: 'OCR', id: 'ocr', icon: 'ocr', title: 'OCR' },
+  { label: 'Ochrana', id: 'protect', icon: 'lock', gap: true, title: 'Ochrana' },
+  { label: 'Redakcia', id: 'redact', icon: 'redact', title: 'Redakcia' },
+  { label: 'Nástroje', id: 'tools', icon: 'tools', title: 'Nástroje' },
 ];
 
 const PALETTE: [string, RGB][] = [
@@ -73,6 +78,10 @@ function friendly(e: unknown): string {
   if (n === 'MissingPDFException') return 'Súbor sa nenašiel.';
   if (e instanceof Error && /is encrypted/i.test(e.message)) return 'Dokument je chránený (šifrovaný) a nepodarilo sa ho pripraviť na úpravy. Skúste ho zavrieť a otvoriť znova; ak má heslo, zadajte ho pri otvorení.';
   return e instanceof Error ? e.message : String(e);
+}
+
+function initialUi(): Ui {
+  try { return localStorage.getItem('via-ui') === 'm365' ? 'm365' : 'via'; } catch { return 'via'; }
 }
 
 function initialTheme(): Theme {
@@ -121,14 +130,23 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [find, setFind] = useState<{ cur: number; total: number; notFound: boolean }>({ cur: 0, total: 0, notFound: false });
   const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [ui, setUi] = useState<Ui>(initialUi);
   const [darkPages, setDarkPages] = useState(false);
   const [editPerm, setEditPerm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [help, setHelp] = useState<string | null>(null);
   const [dlg, setDlg] = useState<null | { k: 'props' | 'merge' | 'extract' | 'draw' | 'cert' | 'protect' | 'export' | 'ocr' | 'findmarks' | 'redactgo' | 'replace' | 'saveas' | 'about' } | { k: 'compare'; a: import('pdfjs-dist').PDFDocumentProxy; b: import('pdfjs-dist').PDFDocumentProxy; nameB: string; destroy: () => Promise<void> } | { k: 'split'; starts: number[] | null } | { k: 'sigs'; list: SigStatus[] }>(null);
   const [placing, setPlacing] = useState<Pending | null>(null);
+  const [sigs, setSigs] = useState<Floating[]>([]);
+  const [selSig, setSelSig] = useState<number | null>(null);
+  const sigsRef = useRef<Floating[]>([]);
+  sigsRef.current = sigs;
+  const flushRef = useRef<() => Promise<void>>(async () => {});
+  const [savedSigs, setSavedSigs] = useState<SavedSig[]>(loadSigs);
   const [hlFields, setHlFields] = useState(true);
   const [hasForm, setHasForm] = useState(false);
   const [marks, setMarks] = useState<Mark[]>([]);
@@ -157,6 +175,11 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem('via-theme', theme); } catch { /* ignoruj */ }
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.ui = ui;
+    try { localStorage.setItem('via-ui', ui); } catch { /* ignoruj */ }
+  }, [ui]);
 
   /* ------- požiadavky na dialógy (promise) ------- */
   const ask = useCallback(
@@ -261,6 +284,7 @@ export default function App() {
       try {
         await ensureEditable();
         await commitRef.current();
+        await flushRef.current();
         const next = await fn(sess.current!.bytes);
         cur.push(next, label);
         await reloadView(next, true);
@@ -280,7 +304,7 @@ export default function App() {
   const openFile = useCallback(async (f: PickedFile) => {
     const c = ctl.current;
     if (!c) return;
-    if (sess.current?.dirty) {
+    if (sess.current && (sess.current.dirty || sigsRef.current.length)) {
       const r = await confirm({ title: 'Neuložené zmeny', text: `Dokument ${sess.current.name} má neuložené zmeny. Zahodiť ich a otvoriť nový súbor?`, ok: 'Zahodiť a otvoriť', danger: true });
       if (r !== 'ok') return;
     }
@@ -300,17 +324,18 @@ export default function App() {
       }
       setPage(1);
       setSel([]);
+      dropSigs();
       setOcrDone(null);
       setFileKey((k) => k + 1);
       setQuery('');
       setFind({ cur: 0, total: 0, notFound: false });
-      document.title = `${f.name} – Via.Imagia PDF ProViewer`;
+      document.title = `${f.name} – Via.Imagia PDF Editor`;
     } catch (e) {
       sess.current = prev && prev !== sess.current ? (c.doc ? prev : null) : prev;
       if (!c.doc) {
         sess.current = null;
         setDoc(null);
-        document.title = 'Via.Imagia PDF ProViewer';
+        document.title = 'Via.Imagia PDF Editor';
       }
       if (!(e instanceof PasswordCancelled)) setError(friendly(e));
     } finally {
@@ -338,6 +363,7 @@ export default function App() {
     if (!cur || busy) return;
     try {
       await commitForms();
+      await flushSigs();
       let bytes = sess.current!.bytes;
       if (cur.protect) {
         if ((await verifySignatures(bytes)).length > 0) {
@@ -358,7 +384,7 @@ export default function App() {
       const res = await saveFile(name, bytes, { mime: 'application/pdf', ext: 'pdf', label: 'Dokumenty PDF', path });
       if (res) {
         cur.markSaved(res.name, res.path);
-        document.title = `${res.name} – Via.Imagia PDF ProViewer`;
+        document.title = `${res.name} – Via.Imagia PDF Editor`;
         setInfo(`Uložené: ${res.name}`);
         setRev((v) => v + 1);
       }
@@ -432,8 +458,10 @@ export default function App() {
   const doPrint = useCallback(async () => {
     if (!doc) return;
     cancelPrint.current = false;
-    setPrinting({ done: 0, total: doc.numPages });
     try {
+      await flushRef.current();
+      const doc = ctl.current!.doc!;
+      setPrinting({ done: 0, total: doc.numPages });
       await printDocument(doc, (done, total) => setPrinting({ done, total }), () => cancelPrint.current);
     } catch (e) {
       setError('Tlač sa nepodarila: ' + friendly(e));
@@ -619,13 +647,67 @@ export default function App() {
     }
   };
 
+  /** Vloží podpis ako objekt (ako v Náhľade). Ostáva upraviteľný, do PDF sa zapíše až pri uložení (alebo pred inou úpravou). */
+  const startFloat = async (data: Uint8Array, mime: 'image/png' | 'image/jpeg') => {
+    const c = ctl.current;
+    if (!c?.doc || !scrollRef.current) return;
+    setPlacing(null);
+    setTool('select');
+    try {
+      const f = await makeFloating(c, scrollRef.current, data, mime);
+      setSigs((l) => [...l, f]);
+      setSelSig(f.id);
+    } catch (e) {
+      setError(friendly(e));
+    }
+  };
+  const changeSig = useCallback((f: Floating) => setSigs((l) => l.map((x) => (x.id === f.id ? f : x))), []);
+  const removeSig = useCallback((id: number) => {
+    setSigs((l) => l.filter((x) => { if (x.id === id) URL.revokeObjectURL(x.url); return x.id !== id; }));
+    setSelSig(null);
+  }, []);
+  const dropSigs = () => {
+    sigsRef.current.forEach((x) => URL.revokeObjectURL(x.url));
+    sigsRef.current = [];
+    setSigs([]);
+    setSelSig(null);
+  };
+  /** Zapíše všetky podpisy-objekty do PDF (jeden krok Späť). */
+  flushRef.current = async () => {
+    const list = sigsRef.current;
+    const c = ctl.current;
+    const cur = sess.current;
+    if (!list.length || !c || !cur) return;
+    await ensureEditable();
+    let b = cur.bytes;
+    for (const f of list) b = await placeImage(b, { page: f.page, rect: floatingRect(c, f), image: f.data, mime: f.mime });
+    dropSigs();
+    cur.push(b, list.length > 1 ? 'Vloženie podpisov' : 'Vloženie podpisu');
+    await reloadView(b, true);
+  };
+  const flushSigs = async () => {
+    if (!sigsRef.current.length) return;
+    setBusy('Vkladám podpis…');
+    try {
+      await flushRef.current();
+    } finally {
+      setBusy(null);
+    }
+  };
+  const insertSavedSig = async (g: SavedSig) => {
+    try {
+      await startFloat(dataUrlBytes(g.url), 'image/png');
+    } catch (e) {
+      setError(friendly(e));
+    }
+  };
+
   const pickSignatureImage = async () => {
     try {
       const f = (await pickFiles({ label: 'Obrázok podpisu', extensions: ['png', 'jpg', 'jpeg'], multiple: false }))[0];
       if (!f) return;
       const png = f.name.toLowerCase().endsWith('.png');
-      setPlacing({ kind: 'image', data: f.data, mime: png ? 'image/png' : 'image/jpeg' });
-      chooseTool('place');
+      await startFloat(f.data, png ? 'image/png' : 'image/jpeg');
     } catch (e) {
       setError(friendly(e));
     }
@@ -656,6 +738,7 @@ export default function App() {
 
   const doExport = async (o: ExportParams) => {
     setDlg(null);
+    await flushSigs().catch((e) => setError(friendly(e)));
     const d = ctl.current?.doc;
     const cur = sess.current;
     if (!d || !cur) return;
@@ -839,7 +922,7 @@ export default function App() {
     if (r !== 'ok') return;
     await apply('Odstránenie metadát', async (b) => {
       const d = await PDFDocument.load(b, { updateMetadata: false });
-      d.setTitle(''); d.setAuthor(''); d.setSubject(''); d.setKeywords([]); d.setCreator(''); d.setProducer('Via.Imagia PDF ProViewer');
+      d.setTitle(''); d.setAuthor(''); d.setSubject(''); d.setKeywords([]); d.setCreator(''); d.setProducer('Via.Imagia PDF Editor');
       d.catalog.delete(PDFName.of('Metadata'));
       return d.save({ useObjectStreams: false, updateFieldAppearances: false });
     });
@@ -970,6 +1053,7 @@ export default function App() {
   /* ------- klávesové skratky ------- */
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      if (e.key === 'F1') { e.preventDefault(); setHelp(helpChapter(mode, !!doc)); return; }
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
       const k = e.key.toLowerCase();
@@ -987,7 +1071,7 @@ export default function App() {
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [doc, doOpen, doPrint, doSave, doUndo]);
+  }, [doc, mode, doOpen, doPrint, doSave, doUndo]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -1041,18 +1125,38 @@ export default function App() {
   })();
   const pct = Math.round(zoom.scale * 100);
   const name = s?.name ?? '';
-  const dirty = !!s?.dirty;
+  const dirty = !!s?.dirty || sigs.length > 0;
   void rev;
 
-  const toolBtn = (t: Tool, label: string) => (
-    <button className={'btn' + (tool === t ? ' on' : '')} aria-pressed={tool === t} onClick={() => chooseTool(t)}>{label}</button>
+  const toolBtn = (t: Tool, label: string, icon: IconName) => (
+    <button className={'btn' + (tool === t ? ' on' : '')} aria-pressed={tool === t} onClick={() => chooseTool(t)}><Icon name={icon} size={17} />{label}</button>
   );
   const hint: Record<Tool, string> = {
-    select: 'Vyberte nástroj.', hl: 'Označte text myšou. Komentár: zapnite voľbu vpravo alebo ho pridajte v paneli.', ul: 'Označte text myšou.', st: 'Označte text myšou.',
+    select: 'Vyberte nástroj v lište.', hl: 'Označte text myšou. Komentár pridáte voľbou v lište alebo v zozname nižšie.', ul: 'Označte text myšou.', st: 'Označte text myšou.',
     redact: 'Ťahajte obdĺžnik cez obsah, ktorý sa má zakryť.',
     ftext: 'Ťahajte obdĺžnik pre textové pole formulára.', fcheck: 'Kliknite na miesto zaškrtávacieho poľa.', place: 'Kliknite alebo ťahajte obdĺžnik na umiestnenie.',
     ink: 'Ťahajte myšou po strane.', note: 'Kliknite na miesto, kam patrí komentár.', freetext: 'Ťahajte obdĺžnik pre textové pole.',
   };
+  const modeInfo = MODES.find((m) => m.id === mode) ?? MODES[0];
+  const showPanel = !!doc && mode !== 'view';
+  const iconBtn = (label: string, icon: IconName, onClick: () => void, opts: { disabled?: boolean; pressed?: boolean; title?: string; cls?: string } = {}) => (
+    <button
+      className={'ib' + (opts.cls ? ' ' + opts.cls : '') + (opts.pressed ? ' on' : '')}
+      aria-label={label}
+      title={opts.title ?? label}
+      disabled={opts.disabled}
+      aria-pressed={opts.pressed === undefined ? undefined : opts.pressed}
+      onClick={onClick}
+    >
+      <Icon name={icon} />
+    </button>
+  );
+  const grp = (label: string, children: React.ReactNode) => (
+    <div className="grp" role="group" aria-label={label}><div className="gi">{children}</div><div className="gl" aria-hidden="true">{label}</div></div>
+  );
+  const note = (text: React.ReactNode) => (
+    <div className="note"><Icon name="info" size={17} /><span>{text}</span></div>
+  );
 
   return (
     <div
@@ -1062,17 +1166,21 @@ export default function App() {
       onDrop={onDrop}
     >
       <header className="tb">
-        <div className="logo">Via.<span>Imagia</span><small>PDF ProViewer</small></div>
-        <div className="dtab" title={name}>{dirty ? '• ' : ''}{name || 'Žiadny dokument'}</div>
-        <button className="btn" onClick={doOpen}>Otvoriť…</button>
-        <button className="btn" disabled={!doc || !s?.canUndo || !!busy} onClick={() => doUndo(false)} title={s?.lastLabel ? `Späť: ${s.lastLabel}` : 'Späť'}>Späť</button>
-        <button className="btn" disabled={!doc || !s?.canRedo || !!busy} onClick={() => doUndo(true)}>Znova</button>
-        <button className="btn" disabled={!doc || !!busy} onClick={() => doSave(false)}>Uložiť</button>
-        <button className="btn" disabled={!doc || !!busy} onClick={() => setDlg({ k: 'saveas' })}>Uložiť ako…</button>
+        <div className="logo"><Logo /><div><b>Via.Imagia</b><small>PDF Editor</small></div></div>
+        <div className="dtab" title={name ? (dirty ? `${name} – neuložené zmeny` : name) : undefined}>
+          {dirty && <i className="dot" aria-label="Neuložené zmeny" />}<span>{name || 'Žiadny dokument'}</span>
+        </div>
+        <span className="hsep" />
+        <button className="hb" onClick={doOpen} title="Otvoriť (Ctrl+O)"><Icon name="open" />Otvoriť…</button>
+        <div className="split">
+          <button className="hb pri" disabled={!doc || !!busy} onClick={() => doSave(false)} title="Uložiť (Ctrl+S)"><Icon name="save" />Uložiť</button>
+          <button className="hb pri more" disabled={!doc || !!busy} onClick={() => setDlg({ k: 'saveas' })} aria-label="Uložiť ako…" title="Uložiť ako… PDF, Word alebo text (Ctrl+Shift+S)"><Icon name="chevD" size={15} /></button>
+        </div>
+        {iconBtn('Späť', 'undo', () => doUndo(false), { disabled: !doc || !s?.canUndo || !!busy, title: s?.lastLabel ? `Späť: ${s.lastLabel} (Ctrl+Z)` : 'Späť (Ctrl+Z)', cls: 'hi' })}
+        {iconBtn('Znova', 'redo', () => doUndo(true), { disabled: !doc || !s?.canRedo || !!busy, title: 'Znova (Ctrl+Y)', cls: 'hi' })}
         <div className="sp" />
-        <button className="btn" onClick={() => setDlg({ k: 'about' })} title="O programe">O programe</button>
         <label className="srch">
-          <span aria-hidden="true">⌕</span>
+          <Icon name="search" size={16} />
           <input
             ref={searchRef}
             type="search"
@@ -1089,152 +1197,200 @@ export default function App() {
           <span className="qc" aria-live="polite">
             {query && (find.total ? `${find.cur} / ${find.total}` : find.notFound ? 'nenájdené' : '')}
           </span>
+          <button className="sb-nav" disabled={!query || !find.total} onClick={() => findNext(true)} aria-label="Predchádzajúci výskyt"><Icon name="chevU" size={15} /></button>
+          <button className="sb-nav" disabled={!query || !find.total} onClick={() => findNext(false)} aria-label="Nasledujúci výskyt"><Icon name="chevD" size={15} /></button>
         </label>
-        <button className="btn" disabled={!query || !find.total} onClick={() => findNext(true)} aria-label="Predchádzajúci výskyt">↑</button>
-        <button className="btn" disabled={!query || !find.total} onClick={() => findNext(false)} aria-label="Nasledujúci výskyt">↓</button>
+        <div className="sp" />
+        {iconBtn('Tlačiť', 'print', doPrint, { disabled: !doc, title: 'Tlačiť (Ctrl+P)', cls: 'hi' })}
+        {iconBtn('Vlastnosti', 'props', () => setDlg({ k: 'props' }), { disabled: !doc, title: 'Vlastnosti dokumentu', cls: 'hi' })}
+        {iconBtn(theme === 'dark' ? 'Svetlé rozhranie' : 'Tmavé rozhranie', theme === 'dark' ? 'sun' : 'moon', () => setTheme(theme === 'dark' ? 'light' : 'dark'), { cls: 'hi' })}
+        {iconBtn(ui === 'm365' ? 'Vzhľad Via' : 'Vzhľad Microsoft 365', 'layout', () => setUi(ui === 'm365' ? 'via' : 'm365'), { cls: 'hi', title: ui === 'm365' ? 'Prepnúť na vzhľad Via' : 'Prepnúť na vzhľad v štýle Microsoft 365 (pás nástrojov)' })}
+        {iconBtn('Pomocník', 'help', () => setHelp(help === null ? helpChapter(mode, !!doc) : null), { cls: 'hi', pressed: help !== null, title: 'Pomocník (F1)' })}
+        {iconBtn('O programe', 'info', () => setDlg({ k: 'about' }), { cls: 'hi' })}
       </header>
 
       <nav className="modes" aria-label="Režimy">
-        {MODES.map(([label, id, soon]) => (
-          <button key={label} aria-selected={id === mode} disabled={!id || !doc} title={soon ? `Pripravujeme (${soon})` : undefined} onClick={() => id && chooseMode(id)}>
-            {label}
-          </button>
+        {MODES.map((m) => (
+          <span key={m.id} className="mwrap">
+            {m.gap && <span className="msep" aria-hidden="true" />}
+            <button aria-selected={m.id === mode} disabled={!doc} onClick={() => chooseMode(m.id)}>
+              <Icon name={m.icon} size={16} />{m.label}
+            </button>
+          </span>
         ))}
       </nav>
 
-      <div className="ctx">
+      {doc && (mode !== 'view' || ui === 'm365') && (
+      <div className="ctx" role="toolbar" aria-label="Nástroje režimu">
+        {mode === 'view' && (
+          <>
+            {grp('Dokument', <>
+              <button className="btn" disabled={!!busy} onClick={doPrint}><Icon name="print" size={17} />Tlačiť dokument</button>
+              <button className="btn" onClick={() => setDlg({ k: 'props' })}><Icon name="props" size={17} />Vlastnosti dokumentu</button>
+            </>)}
+            {grp('Panely', <>
+              <button className={'btn' + (side === 'th' ? ' on' : '')} aria-pressed={side === 'th'} onClick={() => setSide(side === 'th' ? null : 'th')}><Icon name="thumbs" size={17} />Panel miniatúr</button>
+              <button className={'btn' + (side === 'bm' ? ' on' : '')} aria-pressed={side === 'bm'} onClick={() => setSide(side === 'bm' ? null : 'bm')}><Icon name="bookmark" size={17} />Panel záložiek</button>
+            </>)}
+            {grp('Priblíženie', <>
+              <button className="btn" onClick={() => ctl.current?.setZoom('1')}><Icon name="search" size={17} />100 %</button>
+              <button className="btn" onClick={() => ctl.current?.setZoom('page-width')}><Icon name="fit" size={17} />Na šírku</button>
+              <button className="btn" onClick={() => ctl.current?.setZoom('page-fit')}><Icon name="pages" size={17} />Celá strana</button>
+            </>)}
+            {grp('Zobrazenie', <>
+              <button className="btn" onClick={() => ctl.current?.rotate()}><Icon name="rotR" size={17} />Otočiť stranu</button>
+              <button className={'btn' + (darkPages ? ' on' : '')} aria-pressed={darkPages} onClick={() => setDarkPages(!darkPages)}><Icon name="invert" size={17} />Tmavé čítanie</button>
+            </>)}
+          </>
+        )}
         {mode === 'comment' && (
           <>
-            {toolBtn('select', 'Výber')}{toolBtn('hl', 'Zvýrazniť')}{toolBtn('ul', 'Podčiarknuť')}{toolBtn('st', 'Prečiarknuť')}
-            {toolBtn('ink', 'Kresliť')}{toolBtn('note', 'Poznámka (komentár)')}{toolBtn('freetext', 'Textové pole')}
+            {grp('Označiť text', <>{toolBtn('select', 'Výber', 'select')}{toolBtn('hl', 'Zvýrazniť', 'hl')}{toolBtn('ul', 'Podčiarknuť', 'ul')}{toolBtn('st', 'Prečiarknuť', 'st')}</>)}
             <span className="sep" />
-            <span className="swatches" role="group" aria-label="Farba">
-              {PALETTE.map(([n, c]) => (
-                <button key={n} className={'sw' + (color.join() === c.join() ? ' on' : '')} style={{ background: rgbCss(c) }} aria-label={n} aria-pressed={color.join() === c.join()} onClick={() => setColor(c)} />
-              ))}
-            </span>
-            {(tool === 'hl' || tool === 'ul' || tool === 'st') && (
-              <label className="rad inl"><input type="checkbox" checked={askComment} onChange={(e) => setAskComment(e.target.checked)} /> Pridať komentár k označeniu</label>
-            )}
-            {tool === 'ink' && (
-              <label>Hrúbka <select value={inkWidth} onChange={(e) => setInkWidth(+e.target.value)}>{[1, 2, 4, 6].map((w) => <option key={w} value={w}>{w} pt</option>)}</select></label>
-            )}
-            <span className="hint">{hint[tool]}</span>
+            {grp('Vložiť', <>{toolBtn('ink', 'Kresliť', 'ink')}{toolBtn('note', 'Poznámka (komentár)', 'note')}{toolBtn('freetext', 'Textové pole', 'box')}</>)}
+            <span className="sep" />
+            {grp('Farba', <>
+              <span className="swatches" role="group" aria-label="Farba">
+                {PALETTE.map(([n, c]) => (
+                  <button key={n} className={'sw' + (color.join() === c.join() ? ' on' : '')} style={{ background: rgbCss(c) }} aria-label={n} aria-pressed={color.join() === c.join()} onClick={() => setColor(c)} />
+                ))}
+              </span>
+            </>)}
+            {(tool === 'hl' || tool === 'ul' || tool === 'st' || tool === 'ink') && grp('Možnosti', <>
+              {tool === 'ink'
+                ? <label className="inl">Hrúbka <select value={inkWidth} onChange={(e) => setInkWidth(+e.target.value)}>{[1, 2, 4, 6].map((w) => <option key={w} value={w}>{w} pt</option>)}</select></label>
+                : <label className="rad inl"><input type="checkbox" checked={askComment} onChange={(e) => setAskComment(e.target.checked)} /> Pridať komentár k označeniu</label>}
+            </>)}
           </>
         )}
         {mode === 'pages' && (
           <>
-            <button className="btn" disabled={!!busy} onClick={() => pageOps.rotate(270)}>Otočiť vľavo</button>
-            <button className="btn" disabled={!!busy} onClick={() => pageOps.rotate(90)}>Otočiť vpravo</button>
-            <button className="btn dng" disabled={!!busy} onClick={pageOps.remove}>Zmazať</button>
-            <button className="btn" disabled={!!busy} onClick={pageOps.blank}>Vložiť prázdnu</button>
+            {grp('Otočiť', <>
+              <button className="btn" disabled={!!busy} onClick={() => pageOps.rotate(270)}><Icon name="rotL" size={17} />Otočiť vľavo</button>
+              <button className="btn" disabled={!!busy} onClick={() => pageOps.rotate(90)}><Icon name="rotR" size={17} />Otočiť vpravo</button>
+            </>)}
+            {grp('Upraviť', <>
+              <button className="btn dng" disabled={!!busy} onClick={pageOps.remove}><Icon name="trash" size={17} />Zmazať</button>
+              <button className="btn" disabled={!!busy} onClick={pageOps.blank}><Icon name="plus" size={17} />Vložiť prázdnu</button>
+            </>)}
             <span className="sep" />
-            <button className="btn" disabled={!!busy} onClick={openMerge}>Zlúčiť PDF…</button>
-            <button className="btn" disabled={!!busy} onClick={openSplit}>Rozdeliť…</button>
-            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'extract' })}>Extrahovať…</button>
-            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'export' })}>Exportovať obrázky…</button>
-            <span className="hint">{sel.length ? `Vybrané strany: ${sel.length}` : 'Vyberte strany (Ctrl/⌘ a Shift pre viac), ťahaním meníte poradie.'}</span>
+            {grp('Súbory', <>
+              <button className="btn" disabled={!!busy} onClick={openMerge}><Icon name="merge" size={17} />Zlúčiť PDF…</button>
+              <button className="btn" disabled={!!busy} onClick={openSplit}><Icon name="split" size={17} />Rozdeliť…</button>
+              <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'extract' })}><Icon name="export" size={17} />Extrahovať…</button>
+            </>)}
+            {grp('Export', <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'export' })}><Icon name="image" size={17} />Exportovať obrázky…</button>)}
+            <span className="sp" />
+            <span className="ctxinfo">{sel.length ? `Vybrané strany: ${sel.length}` : 'Žiadna vybraná strana'}</span>
           </>
         )}
         {mode === 'forms' && (
           <>
-            {hasForm ? <span>Kliknite do polí a vyplňte ich.</span> : <span>Dokument zatiaľ nemá vyplniteľné polia.</span>}
+            {grp('Zobrazenie', <button className={'btn' + (hlFields ? ' on' : '')} aria-pressed={hlFields} onClick={() => setHlFields(!hlFields)}><Icon name="hl" size={17} />Zvýrazniť polia</button>)}
             <span className="sep" />
-            <button className={'btn' + (hlFields ? ' on' : '')} aria-pressed={hlFields} onClick={() => setHlFields(!hlFields)}>Zvýrazniť polia</button>
-            {toolBtn('ftext', 'Pridať textové pole')}{toolBtn('fcheck', 'Pridať zaškrtávacie pole')}
+            {grp('Pridať pole', <>{toolBtn('ftext', 'Pridať textové pole', 'box')}{toolBtn('fcheck', 'Pridať zaškrtávacie pole', 'checkbox')}</>)}
             <span className="sep" />
-            <button className="btn" disabled={!hasForm || !!busy} onClick={doClearForm}>Vymazať údaje</button>
-            <button className="btn" disabled={!hasForm || !!busy} onClick={doFlatten}>Zploštiť formulár</button>
-            {(tool === 'ftext' || tool === 'fcheck') && <span className="hint">{hint[tool]}</span>}
+            {grp('Údaje', <>
+              <button className="btn" disabled={!hasForm || !!busy} onClick={doClearForm}><Icon name="trash" size={17} />Vymazať údaje</button>
+              <button className="btn" disabled={!hasForm || !!busy} onClick={doFlatten}><Icon name="pages" size={17} />Zploštiť formulár</button>
+            </>)}
           </>
         )}
         {mode === 'sign' && (
           <>
-            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'draw' })}>Nakresliť podpis…</button>
-            <button className="btn" disabled={!!busy} onClick={pickSignatureImage}>Vložiť obrázok podpisu…</button>
+            {grp('Vizuálny podpis', <>
+              <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'draw' })}><Icon name="sign" size={17} />Nakresliť podpis…</button>
+              <button className="btn" disabled={!!busy} onClick={pickSignatureImage}><Icon name="image" size={17} />Vložiť obrázok podpisu…</button>
+            </>)}
+            {savedSigs.length > 0 && (
+              <>
+                <span className="sep" />
+                {grp('Moje podpisy', <div className="sigbar">
+                  {savedSigs.slice(0, 4).map((g) => (
+                    <button key={g.id} className="sigthumb" disabled={!!busy || !doc} title="Vložiť tento podpis" onClick={() => void insertSavedSig(g)}><img src={g.url} alt="Uložený podpis" /></button>
+                  ))}
+                </div>)}
+              </>
+            )}
+            {sigs.length > 0 && (
+              <>
+                <span className="sep" />
+                {grp('Podpisy na stranách', <>
+                  <span className="hint" data-keep-float>Zapíšu sa pri uložení · {sigs.length}</span>
+                  {selSig !== null && <button className="btn" data-keep-float onClick={() => removeSig(selSig)}><Icon name="x" size={17} />Odstrániť vybraný</button>}
+                </>)}
+              </>
+            )}
             <span className="sep" />
-            <button className="btn pri" disabled={!!busy} onClick={openCert}>Podpísať certifikátom…</button>
-            <button className="btn" disabled={!!busy} onClick={showSigs}>Overiť podpisy</button>
+            {grp('Digitálny podpis', <>
+              <button className="btn pri" disabled={!!busy} onClick={openCert}><Icon name="key" size={17} />Podpísať certifikátom…</button>
+              <button className="btn" disabled={!!busy} onClick={showSigs}><Icon name="check" size={17} />Overiť podpisy</button>
+            </>)}
             {placing && (
               <>
-                <span className="hint">{hint.place}</span>
-                <button className="btn" onClick={() => { setPlacing(null); setTool('select'); }}>Zrušiť umiestnenie</button>
+                <span className="sep" />
+                {grp('Umiestnenie', <button className="btn" onClick={() => { setPlacing(null); setTool('select'); }}><Icon name="x" size={17} />Zrušiť umiestnenie</button>)}
               </>
             )}
           </>
         )}
         {mode === 'protect' && (
           <>
-            <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'protect' })}>{s?.protect ? 'Zmeniť ochranu…' : 'Nastaviť heslo…'}</button>
-            <span className="hint">{s?.protect ? 'Dokument sa uloží chránený heslom (AES-256).' : 'Dokument nie je chránený heslom.'}</span>
+            {grp('Heslo', <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'protect' })}><Icon name="lock" size={17} />{s?.protect ? 'Zmeniť ochranu…' : 'Nastaviť heslo…'}</button>)}
+            {grp('Súkromie', <button className="btn" disabled={!!busy} onClick={doStripMeta}><Icon name="tag" size={17} />Odstrániť metadáta</button>)}
+            <span className="sp" />
+            <span className="ctxinfo">{s?.protect ? 'Uloží sa chránený heslom (AES-256)' : 'Bez hesla'}</span>
           </>
         )}
         {mode === 'redact' && (
           <>
-            {toolBtn('redact', 'Označiť oblasť')}
-            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'findmarks' })}>Nájsť a označiť text…</button>
-            <button className="btn" disabled={!marks.length} onClick={() => setMarks([])}>Zrušiť označenia</button>
+            {grp('Označiť', <>
+              {toolBtn('redact', 'Označiť oblasť', 'redact')}
+              <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'findmarks' })}><Icon name="search" size={17} />Nájsť a označiť text…</button>
+              <button className="btn" disabled={!marks.length} onClick={() => setMarks([])}><Icon name="x" size={17} />Zrušiť označenia</button>
+            </>)}
             <span className="sep" />
-            <button className="btn dngbtn" disabled={!marks.length || !!busy} onClick={() => setDlg({ k: 'redactgo' })}>Zakryť natrvalo ({marks.length})</button>
-            <span className="hint">{marks.length ? 'Označenia sa zatiaľ nepoužili.' : hint.redact}</span>
+            {grp('Použiť', <button className="btn dngbtn" disabled={!marks.length || !!busy} onClick={() => setDlg({ k: 'redactgo' })}><Icon name="check" size={17} />Zakryť natrvalo ({marks.length})</button>)}
           </>
         )}
         {mode === 'edit' && (
           <>
-            <span className="hint"><b>Kliknite na text v dokumente</b> a prepíšte ho. Enter potvrdí, Esc zruší.</span>
-            <label className="rad inl"><input type="checkbox" checked={editPerm} onChange={(e) => setEditPerm(e.target.checked)} /> Pôvodný text natrvalo odstrániť</label>
+            {grp('Text', <>
+              <button className="btn on" aria-pressed="true"><Icon name="text" size={17} />Kliknúť a prepísať</button>
+              <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'replace' })}><Icon name="search" size={17} />Nájsť a nahradiť všade…</button>
+            </>)}
             <span className="sep" />
-            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'replace' })}>Nájsť a nahradiť všade…</button>
+            {grp('Možnosti', <label className="rad inl"><input type="checkbox" checked={editPerm} onChange={(e) => setEditPerm(e.target.checked)} /> Pôvodný text natrvalo odstrániť</label>)}
           </>
         )}
         {mode === 'ocr' && (
           <>
-            <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'ocr' })}>Rozpoznať text…</button>
+            {grp('Rozpoznanie', <button className="btn pri" disabled={!!busy} onClick={() => setDlg({ k: 'ocr' })}><Icon name="ocr" size={17} />Rozpoznať text…</button>)}
             <span className="sep" />
-            <button className="btn" disabled={!doc || !!busy} onClick={() => chooseMode('edit')}>Upraviť text</button>
-            <button className="btn" disabled={!doc || !!busy} onClick={() => void doExportText('docx')}>Uložiť ako Word…</button>
-            <button className="btn" disabled={!doc || !!busy} onClick={() => void doExportText('txt')}>Uložiť ako text…</button>
+            {grp('Ďalej', <>
+              <button className="btn" disabled={!doc || !!busy} onClick={() => chooseMode('edit')}><Icon name="text" size={17} />Upraviť text</button>
+              <button className="btn" disabled={!doc || !!busy} onClick={() => void doExportText('docx')}><Icon name="word" size={17} />Uložiť ako Word…</button>
+              <button className="btn" disabled={!doc || !!busy} onClick={() => void doExportText('txt')}><Icon name="export" size={17} />Uložiť ako text…</button>
+            </>)}
           </>
         )}
         {mode === 'tools' && (
           <>
-            <button className="btn" disabled={!!busy} onClick={doCompare}>Porovnať s iným PDF…</button>
-            <button className="btn" disabled={!!busy} onClick={doOptimize}>Zmenšiť veľkosť súboru</button>
-            <button className="btn" disabled={!!busy} onClick={doStripMeta}>Odstrániť metadáta</button>
-            <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'export' })}>Exportovať obrázky…</button>
-            <button className="btn" disabled={!!busy} onClick={() => void doExportText('docx')}>Uložiť ako Word…</button>
-            <button className="btn" disabled={!!busy} onClick={() => void doExportText('txt')}>Uložiť ako text…</button>
+            {grp('Dokument', <>
+              <button className="btn" disabled={!!busy} onClick={doCompare}><Icon name="compare" size={17} />Porovnať s iným PDF…</button>
+              <button className="btn" disabled={!!busy} onClick={doOptimize}><Icon name="shrink" size={17} />Zmenšiť veľkosť súboru</button>
+              <button className="btn" disabled={!!busy} onClick={doStripMeta}><Icon name="tag" size={17} />Odstrániť metadáta</button>
+            </>)}
+            <span className="sep" />
+            {grp('Previesť', <>
+              <button className="btn" disabled={!!busy} onClick={() => setDlg({ k: 'export' })}><Icon name="image" size={17} />Exportovať obrázky…</button>
+              <button className="btn" disabled={!!busy} onClick={() => void doExportText('docx')}><Icon name="word" size={17} />Uložiť ako Word…</button>
+              <button className="btn" disabled={!!busy} onClick={() => void doExportText('txt')}><Icon name="export" size={17} />Uložiť ako text…</button>
+            </>)}
           </>
         )}
-        {mode === 'view' && null}
-        {mode !== 'pages' && (
-          <>
-            {mode === 'comment' && <span className="sep" />}
-            <button className={'btn' + (side === 'th' ? ' on' : '')} disabled={!doc} onClick={() => setSide(side === 'th' ? null : 'th')} aria-pressed={side === 'th'}>Miniatúry</button>
-            <button className={'btn' + (side === 'bm' ? ' on' : '')} disabled={!doc} onClick={() => setSide(side === 'bm' ? null : 'bm')} aria-pressed={side === 'bm'}>Záložky</button>
-            <span className="sep" />
-            <button className="btn" disabled={!doc || page <= 1} onClick={() => ctl.current?.goTo(page - 1)} aria-label="Predchádzajúca strana">‹</button>
-            <input className="pg" type="number" min={1} max={pages || 1} value={doc ? page : ''} disabled={!doc} aria-label="Číslo strany" onChange={(e) => e.target.value && ctl.current?.goTo(parseInt(e.target.value, 10))} />
-            <span>/ {pages || '—'}</span>
-            <button className="btn" disabled={!doc || page >= pages} onClick={() => ctl.current?.goTo(page + 1)} aria-label="Nasledujúca strana">›</button>
-            <span className="sep" />
-            <button className="btn" disabled={!doc} onClick={() => ctl.current?.zoomOut()} aria-label="Oddialiť">−</button>
-            <select disabled={!doc} aria-label="Priblíženie" value={zoomValue} onChange={(e) => e.target.value !== 'custom' && ctl.current?.setZoom(e.target.value)}>
-              {zoomValue === 'custom' && <option value="custom">{pct} %</option>}
-              {ZOOMS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-            <button className="btn" disabled={!doc} onClick={() => ctl.current?.zoomIn()} aria-label="Priblížiť">+</button>
-            <button className="btn" disabled={!doc} onClick={() => ctl.current?.rotate()}>Otočiť zobrazenie</button>
-          </>
-        )}
-        <span className="sp" />
-        <button className="btn" disabled={!doc} onClick={doPrint}>Tlačiť</button>
-        <button className="btn" disabled={!doc} onClick={() => setDlg({ k: 'props' })}>Vlastnosti</button>
-        <button className={'btn' + (darkPages ? ' on' : '')} disabled={!doc} aria-pressed={darkPages} onClick={() => setDarkPages(!darkPages)}>Tmavé strany</button>
-        <button className="btn" aria-pressed={theme === 'dark'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-          {theme === 'dark' ? 'Svetlé rozhranie' : 'Tmavé rozhranie'}
-        </button>
       </div>
+      )}
 
       {error && (
         <div className="banner" role="alert">
@@ -1245,8 +1401,15 @@ export default function App() {
       {info && <div className="okbanner" role="status">{info}</div>}
 
       <div className="main">
+        {doc && (
+          <div className="rail" role="toolbar" aria-label="Bočné panely" aria-orientation="vertical">
+            {iconBtn('Miniatúry', 'thumbs', () => setSide(side === 'th' ? null : 'th'), { pressed: side === 'th', disabled: mode === 'pages', title: 'Miniatúry strán' })}
+            {iconBtn('Záložky', 'bookmark', () => setSide(side === 'bm' ? null : 'bm'), { pressed: side === 'bm', disabled: mode === 'pages' })}
+          </div>
+        )}
         {doc && side && mode !== 'pages' && (
           <aside className="side" aria-label={side === 'th' ? 'Miniatúry strán' : 'Záložky'}>
+            <div className="slabel">{side === 'th' ? `Miniatúry · ${pages}` : 'Záložky'}</div>
             {side === 'th' ? (
               <Thumbnails key={`${fileKey}-${rev}`} doc={doc} current={page} onGo={(n) => ctl.current?.goTo(n)} />
             ) : (
@@ -1262,18 +1425,41 @@ export default function App() {
             aria-label="Zobrazenie dokumentu"
           >
             <div className="pdfViewer" ref={viewerRef} />
+            {sigs.length > 0 && ctl.current && scrollRef.current && createPortal(
+              <SigLayer ctl={ctl.current} items={sigs} selected={selSig} onSelect={setSelSig} onChange={changeSig} onRemove={removeSig} />,
+              scrollRef.current,
+            )}
           </div>
           {doc && mode === 'pages' && (
             <div className="gridwrap">
               <PagesGrid key={rev} doc={doc} selection={sel} onSelect={setSel} onReorder={pageOps.reorder} />
             </div>
           )}
+          {doc && mode !== 'pages' && (
+            <div className="vnav" role="toolbar" aria-label="Navigácia strán" data-keep-float>
+              {iconBtn('Predchádzajúca strana', 'chevL', () => ctl.current?.goTo(page - 1), { disabled: page <= 1 })}
+              <input className="pg" type="number" min={1} max={pages || 1} value={page} aria-label="Číslo strany" onChange={(e) => e.target.value && ctl.current?.goTo(parseInt(e.target.value, 10))} />
+              <span className="pgof">/ {pages}</span>
+              {iconBtn('Nasledujúca strana', 'chevR', () => ctl.current?.goTo(page + 1), { disabled: page >= pages })}
+              <span className="sep" />
+              {iconBtn('Oddialiť', 'minus', () => ctl.current?.zoomOut(), { title: 'Oddialiť (Ctrl+−)' })}
+              <select aria-label="Priblíženie" value={zoomValue} onChange={(e) => e.target.value !== 'custom' && ctl.current?.setZoom(e.target.value)}>
+                {zoomValue === 'custom' && <option value="custom">{pct} %</option>}
+                {ZOOMS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+              {iconBtn('Priblížiť', 'plus', () => ctl.current?.zoomIn(), { title: 'Priblížiť (Ctrl++)' })}
+              <span className="sep" />
+              {iconBtn('Otočiť zobrazenie', 'rotR', () => ctl.current?.rotate())}
+              {iconBtn('Tmavé strany', 'invert', () => setDarkPages(!darkPages), { pressed: darkPages, title: 'Tmavé strany (na čítanie v tme)' })}
+            </div>
+          )}
           {!doc && (
             <div className="empty">
               <div className="drop">
+                <div className="dropic"><Icon name="open" size={30} /></div>
                 <h2>{busy ? 'Otváram dokument…' : 'Otvorte dokument PDF'}</h2>
                 <p>Pretiahnite súbor do tohto okna alebo ho vyberte z disku.</p>
-                <button className="btn pri" onClick={doOpen} disabled={!!busy}>Otvoriť súbor…</button>
+                <button className="btn pri big" onClick={doOpen} disabled={!!busy}>Otvoriť súbor…</button>
                 <p className="muted">Skratka: Ctrl+O (na Macu ⌘O)</p>
               </div>
             </div>
@@ -1286,22 +1472,35 @@ export default function App() {
             </div>
           )}
         </div>
-        {doc && mode !== 'view' && (
-          <aside className="right">
+        {showPanel && !panelOpen && (
+          <div className="rpanel-closed">
+            {iconBtn('Zobraziť panel', 'panelR', () => setPanelOpen(true))}
+          </div>
+        )}
+        {showPanel && panelOpen && (
+          <aside className="right" aria-label={modeInfo.title}>
+            <div className="rhead">
+              <h4>{modeInfo.title}</h4>
+              {iconBtn('Skryť panel', 'x', () => setPanelOpen(false))}
+            </div>
+            <div className="rbody">
             {mode === 'comment' && (
-              <CommentsPanel
-                list={annots}
-                author={author}
-                setAuthor={setAuthor}
-                onGo={(n) => ctl.current?.goTo(n)}
-                onDelete={delAnnot}
-                onEdit={editAnnot}
-              />
+              <>
+                {note(hint[tool])}
+                <CommentsPanel
+                  list={annots}
+                  author={author}
+                  setAuthor={setAuthor}
+                  onGo={(n) => ctl.current?.goTo(n)}
+                  onDelete={delAnnot}
+                  onEdit={editAnnot}
+                />
+              </>
             )}
             {mode === 'redact' && (
               <>
-                <h4>Redakcia</h4>
-                <p>Označte oblasti myšou alebo vyhľadajte text. Po použití sa označený obsah odstráni z dokumentu natrvalo, nielen prekryje.</p>
+                {note(marks.length ? 'Označenia sa zatiaľ nepoužili. Natrvalo ich použijete tlačidlom Zakryť natrvalo.' : hint.redact)}
+                <p>Po použití sa označený obsah odstráni z dokumentu natrvalo, nielen prekryje.</p>
                 {marks.length === 0 && <p className="muted">Zatiaľ nie je nič označené.</p>}
                 {marks.map((m, i) => (
                   <div className="card" key={i}>
@@ -1314,8 +1513,8 @@ export default function App() {
             )}
             {mode === 'edit' && (
               <>
-                <h4>Úprava textu</h4>
-                <p>Kliknite na text na strane a prepíšte ho. Text sa upravuje po celých riadkoch, aj v naskenovanom dokumente po OCR.</p>
+                {note(<><b>Kliknite na text v dokumente</b> a prepíšte ho. Enter potvrdí, Esc zruší.</>)}
+                <p>Text sa upravuje po celých riadkoch, aj v naskenovanom dokumente po OCR.</p>
                 <p>Na voľnú úpravu celého textu ho uložte ako <b>Word</b> (Uložiť ako…).</p>
                 <p>Úprava je <b>obmedzená</b>: úsek sa prekryje a napíše sa nové iným písmom (DejaVu Sans). Nejde o plnohodnotný editor ako v Acrobate.</p>
                 <p>Predvolene ostáva pôvodný text pod prekrytím. Na odstránenie z dokumentu zvoľte natrvalo.</p>
@@ -1323,7 +1522,6 @@ export default function App() {
             )}
             {mode === 'ocr' && (
               <>
-                <h4>OCR</h4>
                 {ocrDone !== null && (
                   <div className="ocrdone">
                     <p><b>Text je rozpoznaný ({ocrDone} slov).</b> Strana vyzerá rovnako, pretože text je pridaný ako neviditeľná vrstva pod obrázkom. Teraz môžete:</p>
@@ -1337,27 +1535,28 @@ export default function App() {
                     <button className="btn" disabled={!!busy} onClick={() => void doExportText('docx')}>Uložiť ako Word…</button>
                   </div>
                 )}
-                <p>Z naskenovaných strán urobí vyhľadávateľný a kopírovateľný text. Rozpoznanie prebieha na vašom počítači. Podporené jazyky: slovenčina, čeština a angličtina.</p>
+                {note('Z naskenovaných strán urobí vyhľadávateľný a kopírovateľný text. Rozpoznanie prebieha na vašom počítači.')}
+                <p>Podporené jazyky: slovenčina, čeština a angličtina.</p>
                 <p>Presnosť závisí od kvality skenu. Odporúča sa aspoň 200 DPI a rovné strany.</p>
               </>
             )}
             {mode === 'tools' && (
               <>
-                <h4>Nástroje</h4>
+                {note('Nástroje pracujú s otvoreným dokumentom. Zmeny sa dajú vrátiť tlačidlom Späť.')}
                 <p><b>Porovnanie</b> ukáže rozdiely v texte aj vzhľade po stranách.</p>
                 <p><b>Zmenšenie</b> prepíše dokument úspornejšie bez straty kvality.</p>
               </>
             )}
             {mode === 'forms' && (
               <>
-                <h4>Formuláre</h4>
+                {note(tool === 'ftext' || tool === 'fcheck' ? hint[tool] : hasForm ? 'Kliknite do polí a vyplňte ich.' : 'Dokument zatiaľ nemá vyplniteľné polia. Pridáte ich tlačidlami v lište.')}
                 <p>Vyplnené hodnoty sa zapíšu do dokumentu pri uložení alebo pri zmene režimu. Polia sa dajú pridať ťahaním obdĺžnika na strane.</p>
                 <p>Zploštením sa hodnoty zlúčia so stranou a polia zaniknú.</p>
               </>
             )}
             {mode === 'sign' && (
               <>
-                <h4>Podpis</h4>
+                {placing && note(hint.place)}
                 <p><b>Vizuálny podpis</b> je obrázok na strane. Nemá právnu váhu elektronického podpisu, iba ukazuje podpis.</p>
                 <p><b>Podpis certifikátom</b> (.p12 / .pfx) vloží do dokumentu kryptografický podpis, ktorý odhalí akúkoľvek následnú zmenu.</p>
                 <p>Po digitálnom podpise dokument už nemeňte.</p>
@@ -1365,27 +1564,31 @@ export default function App() {
             )}
             {mode === 'protect' && (
               <>
-                <h4>Ochrana</h4>
+                {note(s?.protect ? 'Dokument sa uloží chránený heslom (AES-256).' : 'Dokument nie je chránený heslom.')}
                 <p>Heslo na otvorenie chráni obsah dokumentu šifrovaním AES-256. Ochrana sa použije pri uložení.</p>
                 <p>Dokument s digitálnym podpisom nemožno chrániť heslom (šifrovanie by podpis zneplatnilo).</p>
               </>
             )}
             {mode === 'pages' && (
               <>
-                <h4>Správa strán</h4>
+                {note('Vyberte strany (Ctrl/⌘ a Shift pre viac), ťahaním meníte poradie.')}
                 <p>Strán v dokumente: {pages}. Zmeny platia hneď a dajú sa vrátiť tlačidlom Späť. Uložiť ich treba tlačidlom Uložiť.</p>
                 <p>Zlúčením sa dokument nahradí spojeným dokumentom. Rozdelenie a extrakcia ukladajú nové súbory a dokument nemenia.</p>
               </>
             )}
+            </div>
           </aside>
         )}
+        {help !== null && <HelpPanel chapter={help} theme={theme} onClose={() => setHelp(null)} />}
       </div>
 
       <footer className="sb">
         <span>{doc ? `Strana ${page} z ${pages}` : 'Pripravený'}</span>
-        <span>{doc ? `Priblíženie ${pct} %` : ''}</span>
+        {doc && <span>Priblíženie {pct} %</span>}
+        {dirty && <span>Neuložené zmeny</span>}
         <span className="sp" />
-        <span>Súbor sa spracúva lokálne, nič neopúšťa počítač</span>
+        <span className="loc"><Icon name="lock" size={13} />Súbor sa spracúva lokálne, nič neopúšťa počítač</span>
+        <span>Verzia {APP_VERSION} · © 2026 VIAIMAGIA.COM &amp; Claude</span>
       </footer>
 
       {req?.k === 'password' && <PasswordDialog wrong={req.wrong} onSubmit={(v) => { req.resolve(v); setReq(null); }} />}
@@ -1402,7 +1605,7 @@ export default function App() {
       {dlg?.k === 'merge' && s && (
         <MergeDialog currentName={s.name} currentBytes={s.bytes} askPassword={askPassword} onClose={() => setDlg(null)} onMerge={doMerge} />
       )}
-      {dlg?.k === 'draw' && <SignDrawDialog onClose={() => setDlg(null)} onDone={(png) => { setDlg(null); setPlacing({ kind: 'image', data: png, mime: 'image/png' }); chooseTool('place'); }} />}
+      {dlg?.k === 'draw' && <SignDrawDialog onClose={() => { setDlg(null); setSavedSigs(loadSigs()); }} onDone={(png) => { setDlg(null); setSavedSigs(loadSigs()); void startFloat(png, 'image/png'); }} />}
       {dlg?.k === 'cert' && <CertSignDialog hasSignatures={hasSigs} onClose={() => setDlg(null)} onSign={startCertSign} />}
       {dlg?.k === 'sigs' && <SigListDialog list={dlg.list} onClose={() => setDlg(null)} />}
       {dlg?.k === 'protect' && <ProtectDialog current={s?.protect} onClose={() => setDlg(null)} onApply={applyProtect} />}

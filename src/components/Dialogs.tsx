@@ -94,7 +94,7 @@ export function PropsDialog(props: { doc: PDFDocumentProxy; name: string; size: 
         ['Vytvorené', pdfDate(info.CreationDate)],
         ['Zmenené', pdfDate(info.ModDate)],
       ]);
-    })();
+    })().catch(() => {});
     return () => {
       dead = true;
     };

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Via.Imagia PDF ProViewer – používateľská príručka</title>
+<meta name="claude:search" content="Používateľská príručka k programu Via.Imagia PDF ProViewer, prehliadaču a editoru PDF. Krok za krokom vysvetľuje čítanie, komentáre, úpravu textu, formuláre, podpis, strany, OCR, ochranu heslom a redakciu, so snímkami obrazovky. Návod, manuál, help.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1a2b);--soft:light-dark(#f2f6f9,#12263b);--ink:light-dark(#15202b,#e6edf3);--mute:light-dark(#5b6b7a,#9fb0c0);--line:light-dark(#dde5ec,#22384f);--navy:#0E2A47;--acc:light-dark(#087F91,#3cc0d2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;background:var(--soft);padding:1px 5px;border-radius:4px;font-size:.92em}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+header{background:var(--navy);color:#fff}
+.hero{max-width:1240px;margin:auto;padding:48px 24px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:40px;align-items:end}
+.brand{display:flex;gap:12px;align-items:center;font-weight:700;font-size:18px}
+.brand svg{flex:none}
+.brand small{display:block;font-weight:500;opacity:.75;font-size:13px}
+h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05;margin:28px 0 16px;font-weight:800}
+.lead{font-size:18px;opacity:.88;max-width:34em;margin:0 0 36px}
+.meta{font-size:14px;opacity:.7;margin-bottom:40px}
+.hero img{width:100%;display:block;border-radius:10px 10px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.35)}
+nav.scroll{position:relative;display:flex;gap:4px;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--line);white-space:nowrap;z-index:5}
+nav a{flex:none;color:var(--mute);text-decoration:none;font-size:14px;font-weight:500;padding:8px 12px;border-radius:8px;min-height:40px;display:flex;align-items:center}
+nav a:hover,nav a:focus-visible{background:var(--soft);color:var(--acc);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;justify-content:safe center}}
+main{max-width:860px;margin:auto;padding:24px 24px 80px}
+h2{font-size:30px;line-height:1.15;margin:64px 0 16px;padding-top:24px;border-top:1px solid var(--line);color:var(--ink)}
+h2:first-child{border:0;margin-top:24px}
+main p,main li{max-width:70ch}
+a{color:var(--acc)}
+strong{font-weight:650}
+figure{margin:28px -60px;}
+@media(max-width:1000px){figure{margin:24px 0}}
+figure img{width:100%;display:block;border-radius:10px;border:1px solid var(--line);box-shadow:0 6px 28px rgba(14,42,71,.12)}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;text-align:center}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:20px 0}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--soft);font-weight:650}
+hr{display:none}
+h2#kap-16-obmedzenia-a-caste-otazky ~ p strong:first-child{color:var(--acc)}
+footer{background:var(--navy);color:#fff;opacity:.95;text-align:center;padding:28px 16px;font-size:14px}
+@media(max-width:800px){.hero{grid-template-columns:minmax(0,1fr);gap:0;padding-top:32px}.hero img{margin-top:8px}}
+@media print{header .hero img,nav{display:none}header{background:none;color:#000}figure{margin:16px 0;break-inside:avoid}h2{break-before:page;border:0}footer{display:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="hero">
+<div>
+<div class="brand"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="#fff" stroke-width="5"/><circle cx="20" cy="20" r="8" fill="#087F91"/><circle cx="32" cy="7" r="4" fill="#e8336e"/></svg><div>Via.Imagia<small>PDF ProViewer</small></div></div>
+<h1>Používateľská príručka</h1>
+<p class="lead">Ako v programe čítať, komentovať, upravovať, podpisovať a chrániť dokumenty PDF. Všetko krok za krokom, so snímkami obrazovky.</p>
+<div class="meta">Verzia programu 0.7.0 · december 2026 · Windows a macOS</div>
+</div>
+<img src="obrazky/05-komentare.png" alt="Okno programu v režime Komentáre">
+</div></header>
+<nav class="scroll" aria-label="Kapitoly">{{NAV}}</nav>
+<main>
+{{BODY}}
+</main>
+<footer>© 2026 VIAIMAGIA.COM · Via.Imagia PDF ProViewer 0.7.0 · Ukážkové dokumenty na snímkach sú vymyslené.</footer>
+</body>
+</html>

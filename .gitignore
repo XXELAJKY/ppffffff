@@ -6,3 +6,4 @@ public/ocr
 public/fonts
 src-tauri/target
 src-tauri/gen
+public/help

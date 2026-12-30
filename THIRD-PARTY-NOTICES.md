@@ -1,6 +1,6 @@
 # Použité komponenty a ich licencie
 
-Aplikácia Via.Imagia PDF ProViewer je postavená na týchto komponentoch. Všetky majú povolnú licenciu, ktorá dovoľuje použitie a šírenie bez zverejnenia zdrojového kódu aplikácie. Žiadny komponent nemá licenciu AGPL ani GPL (knižnica node-forge je duálna a používa sa podľa licencie BSD-3-Clause).
+Aplikácia Via.Imagia PDF Editor je postavená na týchto komponentoch. Všetky majú povolnú licenciu, ktorá dovoľuje použitie a šírenie bez zverejnenia zdrojového kódu aplikácie. Žiadny komponent nemá licenciu AGPL ani GPL (knižnica node-forge je duálna a používa sa podľa licencie BSD-3-Clause).
 
 | Komponent | Na čo slúži | Licencia |
 |---|---|---|

@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Via.Imagia PDF Editor – Pomocník</title>
+<meta name="claude:search" content="Pomocník (help) programu Via.Imagia PDF Editor: offline príručka s kapitolami, hľadaním a snímkami obrazovky, ktorá sa otvára z aplikácie klávesom F1. Návrh vstavaného helpu s bočným obsahom a kontextovou nápovedou.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1e2e);--side:light-dark(#f4f7fa,#132638);--ink:light-dark(#15202b,#e5edf4);--mute:light-dark(#5d6d7c,#9db0c2);--line:light-dark(#dfe6ec,#24394f);--navy:#0E2A47;--acc:light-dark(#087F91,#3cc0d2);--accbg:light-dark(#e3f3f5,#163c48);--mark:light-dark(#fff1a8,#5a4d00)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{background:var(--navy);color:#fff;display:flex;align-items:center;gap:16px;padding:10px 16px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;white-space:nowrap}
+.logo small{display:block;font-weight:500;font-size:12px;opacity:.7}
+.srch{flex:1;max-width:520px;margin-left:auto;position:relative}
+.srch input{width:100%;font:inherit;font-size:16px;padding:9px 12px 9px 36px;border-radius:8px;border:1px solid #2c4a68;background:#17385a;color:#fff;outline:none}
+.srch input::placeholder{color:#a9bdd1}.srch input:focus{border-color:#3cc0d2}
+.srch svg{position:absolute;left:11px;top:50%;transform:translateY(-50%)}
+.demo{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 16px;background:var(--accbg);font-size:13.5px;border-bottom:1px solid var(--line)}
+.demo b{margin-right:4px}.demo button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:5px 10px;cursor:pointer;min-height:32px}
+.demo button:hover{border-color:var(--acc);color:var(--acc)}.demo .x{margin-left:auto;border:0;background:none}
+.wrap{flex:1;min-height:0;display:grid;grid-template-columns:280px minmax(0,1fr);overflow:hidden}
+aside{background:var(--side);border-right:1px solid var(--line);overflow-y:auto;padding:12px 8px}
+aside a{display:flex;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14.5px;line-height:1.35}
+aside a span{color:var(--mute);width:1.6em;flex:none;text-align:right}
+aside a:hover{background:var(--line)}aside a.on{background:var(--accbg);color:var(--acc);font-weight:600}aside a.on span{color:var(--acc)}
+aside .home{font-weight:600;margin-bottom:6px}
+main{overflow-y:auto;scroll-behavior:smooth}
+.page{max-width:820px;margin:0 auto;padding:32px 32px 64px}
+h1{font-size:32px;line-height:1.1;margin:0 0 20px;display:flex;gap:14px}
+h1 span{color:var(--acc)}
+h2,h3{margin:28px 0 8px}
+p,li{max-width:70ch}
+a{color:var(--acc)}
+code{background:var(--side);padding:1px 5px;border-radius:4px;font-size:.92em}
+figure{margin:20px 0}
+figure img{width:100%;display:block;border:1px solid var(--line);border-radius:8px;cursor:zoom-in}
+figcaption{font-size:13px;color:var(--mute);text-align:center;margin-top:6px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:16px 0}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--side)}
+.pn{display:flex;justify-content:space-between;gap:12px;margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.pn a{display:block;padding:10px 14px;border:1px solid var(--line);border-radius:8px;text-decoration:none;max-width:48%}
+.pn a small{display:block;color:var(--mute);font-size:12.5px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:20px}
+.tiles a{display:block;padding:14px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink)}
+.tiles a:hover{border-color:var(--acc)}.tiles a b{color:var(--acc);margin-right:6px}
+.res a{display:block;padding:12px 0;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink)}
+.res a b{color:var(--acc)}.res p{margin:4px 0 0;color:var(--mute);font-size:14px}
+mark{background:var(--mark);color:inherit;border-radius:2px}
+.zoom{position:fixed;inset:0;background:rgba(5,15,25,.85);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out;z-index:9}
+.zoom img{max-width:100%;max-height:100%;border-radius:6px}
+.menu{display:none;font:inherit;background:none;border:1px solid #2c4a68;color:#fff;border-radius:8px;padding:6px 10px;min-height:40px}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}aside{display:none;position:fixed;top:60px;bottom:0;left:0;width:280px;z-index:5;box-shadow:4px 0 20px rgba(0,0,0,.2)}aside.open{display:block}.menu{display:block}.logo small{display:none}.page{padding:20px 16px 48px}}
+@media(prefers-reduced-motion:reduce){main{scroll-behavior:auto}}
+.emb .logo{display:none}.emb header{padding:8px 12px}.emb .page{padding:24px 20px 48px}.emb h1{font-size:26px}
+@media print{header,.demo,aside,.pn{display:none}body{display:block;overflow:visible}.wrap{display:block}main{overflow:visible}section[hidden]{display:block!important}}
+</style>
+</head>
+<body>
+<header>
+<button class="menu" id="menu" aria-label="Obsah">☰</button>
+<div class="logo"><svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="#fff" stroke-width="5"/><circle cx="20" cy="20" r="8" fill="#087F91"/><circle cx="32" cy="7" r="4" fill="#e8336e"/></svg><div>Pomocník<small>Via.Imagia PDF Editor 0.7</small></div></div>
+<label class="srch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a9bdd1" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Hľadať v pomocníkovi (napr. heslo, podpis, OCR)" aria-label="Hľadať v pomocníkovi"></label>
+</header>
+
+<div class="wrap">
+<aside id="side"><a href="#uvod" class="home" data-id="uvod"><span>⌂</span>Úvod</a><a href="#k1-instalacia-a-prve-spustenie" data-id="k1-instalacia-a-prve-spustenie"><span>1</span>Inštalácia a prvé spustenie</a><a href="#k2-prehlad-okna" data-id="k2-prehlad-okna"><span>2</span>Prehľad okna</a><a href="#k3-otvorenie-a-citanie-dokumentu" data-id="k3-otvorenie-a-citanie-dokumentu"><span>3</span>Otvorenie a čítanie dokumentu</a><a href="#k4-komentare" data-id="k4-komentare"><span>4</span>Komentáre</a><a href="#k5-uprava-textu" data-id="k5-uprava-textu"><span>5</span>Úprava textu</a><a href="#k6-formulare" data-id="k6-formulare"><span>6</span>Formuláre</a><a href="#k7-podpis" data-id="k7-podpis"><span>7</span>Podpis</a><a href="#k8-strany" data-id="k8-strany"><span>8</span>Strany</a><a href="#k9-ocr" data-id="k9-ocr"><span>9</span>OCR: text zo skenov</a><a href="#k10-ochrana-heslom" data-id="k10-ochrana-heslom"><span>10</span>Ochrana heslom</a><a href="#k11-redakcia" data-id="k11-redakcia"><span>11</span>Redakcia: trvalé zakrytie</a><a href="#k12-nastroje" data-id="k12-nastroje"><span>12</span>Nástroje</a><a href="#k13-ulozenie-spat-a-znova" data-id="k13-ulozenie-spat-a-znova"><span>13</span>Uloženie, Späť a Znova</a><a href="#k14-vzhlad-vlastnosti-pomocnik-a-o-programe" data-id="k14-vzhlad-vlastnosti-pomocnik-a-o-programe"><span>14</span>Vzhľad, vlastnosti, pomocník a O programe</a><a href="#k15-klavesove-skratky" data-id="k15-klavesove-skratky"><span>15</span>Klávesové skratky</a><a href="#k16-obmedzenia-a-caste-otazky" data-id="k16-obmedzenia-a-caste-otazky"><span>16</span>Obmedzenia a časté otázky</a></aside>
+<main id="main"><div class="page">
+<section id="uvod"><h1>Vitajte v pomocníkovi</h1><p>Via.Imagia PDF Editor je prehliadač a editor PDF pre Windows a macOS. Všetko sa spracúva priamo na vašom počítači: dokumenty nikam neodchádzajú, program nepotrebuje internet ani účet.</p><p>Vyberte kapitolu vľavo alebo hľadajte hore. Z aplikácie sa sem dostanete klávesom <b>F1</b> alebo ikonou <b>?</b> v hlavičke. Pomocník sa otvorí na kapitole k režimu, v ktorom práve pracujete.</p><div class="tiles" id="tiles"></div></section>
+<section id="k1-instalacia-a-prve-spustenie" hidden><h1><span>1</span>Inštalácia a prvé spustenie</h1><ol>
+<li>Stiahnite inštalátor pre svoj systém (Windows: <code>.msi</code> alebo <code>.exe</code>, macOS: <code>.dmg</code>).</li>
+<li>Spustite ho a postupujte podľa sprievodcu.</li>
+<li>Inštalátor zatiaľ nie je digitálne podpísaný, preto systém pri prvom spustení zobrazí varovanie:
+   - <strong>Windows (SmartScreen):</strong> kliknite na <strong>Ďalšie informácie</strong> a potom <strong>Spustiť aj tak</strong>.
+   - <strong>macOS (Gatekeeper):</strong> v Finderi kliknite na aplikáciu pravým tlačidlom, zvoľte <strong>Otvoriť</strong> a potvrďte. Prípadne v <strong>Nastavenia systému → Súkromie a bezpečnosť</strong> kliknite na <strong>Aj tak otvoriť</strong>.</li>
+</ol>
+<p>Po spustení uvidíte úvodnú obrazovku. Dokument otvoríte tlačidlom <strong>Otvoriť súbor…</strong>, skratkou <strong>Ctrl+O</strong> (na Macu <strong>⌘O</strong>), pretiahnutím súboru do okna alebo dvojklikom na PDF, ak je program nastavený ako predvolený.</p>
+<figure><img src="obrazky/01-uvod.png" alt="Úvodná obrazovka" loading="lazy"><figcaption>Úvodná obrazovka</figcaption></figure></section><section id="k2-prehlad-okna" hidden><h1><span>2</span>Prehľad okna</h1><figure><img src="obrazky/02-citanie.png" alt="Okno s otvoreným dokumentom" loading="lazy"><figcaption>Okno s otvoreným dokumentom</figcaption></figure>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Časť</th>
+<th>Čo obsahuje</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Hlavička</strong> (tmavomodrý pruh hore)</td>
+<td>logo, názov otvoreného súboru (bodka pred ním = neuložené zmeny), <strong>Otvoriť…</strong>, <strong>Uložiť</strong> so šípkou pre <strong>Uložiť ako…</strong>, <strong>Späť</strong> a <strong>Znova</strong>, vyhľadávanie, a vpravo <strong>Tlačiť</strong>, <strong>Vlastnosti</strong>, prepínač <strong>svetlé/tmavé rozhranie</strong>, prepínač <strong>vzhľadu</strong> (Via alebo Microsoft 365), <strong>Pomocník</strong> (?) a <strong>O programe</strong></td>
+</tr>
+<tr>
+<td><strong>Lišta režimov</strong></td>
+<td>Čítať, Komentáre, Upraviť text, Formuláre, Podpis, Strany, OCR, Ochrana, Redakcia, Nástroje</td>
+</tr>
+<tr>
+<td><strong>Lišta nástrojov</strong></td>
+<td>tlačidlá zvoleného režimu (v režime Čítať sa nezobrazuje)</td>
+</tr>
+<tr>
+<td><strong>Ľavý okraj</strong></td>
+<td>ikony <strong>Miniatúry</strong> a <strong>Záložky</strong>, ktoré otvoria bočný panel</td>
+</tr>
+<tr>
+<td><strong>Pravý panel</strong></td>
+<td>rady a zoznamy k zvolenému režimu. Skryjete ho krížikom, späť ho otvoríte ikonou na pravom okraji</td>
+</tr>
+<tr>
+<td><strong>Plávajúca navigácia</strong> (dole v strede)</td>
+<td>predchádzajúca/nasledujúca strana, číslo strany, oddialiť/priblížiť, výber priblíženia (Na šírku, Celá strana, 50 až 200 %), otočenie zobrazenia, tmavé strany</td>
+</tr>
+<tr>
+<td><strong>Stavový riadok</strong></td>
+<td>číslo strany, priblíženie, upozornenie na neuložené zmeny, verzia programu</td>
+</tr>
+</tbody>
+</table></div></section><section id="k3-otvorenie-a-citanie-dokumentu" hidden><h1><span>3</span>Otvorenie a čítanie dokumentu</h1><p><strong>Pohyb v dokumente.</strong> Posúvajte kolieskom myši alebo použite šípky a pole s číslom strany v plávajúcej navigácii. Priblíženie meníte tlačidlami <strong>−</strong> a <strong>+</strong>, výberom v zozname alebo skratkami <strong>Ctrl+</strong> a <strong>Ctrl−</strong>. <strong>Ctrl+0</strong> nastaví šírku strany.</p>
+<p><strong>Miniatúry a záložky.</strong> Ikona <strong>Miniatúry</strong> na ľavom okraji zobrazí náhľady všetkých strán, kliknutím na náhľad prejdete na stranu. Ikona <strong>Záložky</strong> ukáže obsah dokumentu (ak ho PDF má).</p>
+<figure><img src="obrazky/04-zalozky.png" alt="Záložky dokumentu" loading="lazy"><figcaption>Záložky dokumentu</figcaption></figure>
+<p><strong>Hľadanie.</strong> Kliknite do poľa <strong>Hľadať v dokumente</strong> (alebo stlačte <strong>Ctrl+F</strong>), napíšte slovo a stlačte <strong>Enter</strong>. Program zvýrazní výskyty a ukáže ich počet (napr. 1 / 14). Ďalší výskyt nájdete klávesom <strong>Enter</strong> alebo šípkou, predchádzajúci <strong>Shift+Enter</strong>. <strong>Esc</strong> hľadanie vymaže.</p>
+<figure><img src="obrazky/03-hladanie.png" alt="Hľadanie v dokumente" loading="lazy"><figcaption>Hľadanie v dokumente</figcaption></figure>
+<p><strong>Ďalšie možnosti zobrazenia:</strong></p>
+<ul>
+<li><strong>Otočiť zobrazenie</strong> otočí strany len na obrazovke, súbor sa nemení. Trvalé otočenie je v režime Strany.</li>
+<li><strong>Tmavé strany</strong> invertujú farby strán na čítanie v tme.</li>
+<li><strong>Tlačiť</strong> (Ctrl+P) otvorí systémové okno tlače.</li>
+<li><strong>Dokument s heslom:</strong> program sa pri otvorení opýta na heslo.</li>
+</ul></section><section id="k4-komentare" hidden><h1><span>4</span>Komentáre</h1><p>Prepnite sa do režimu <strong>Komentáre</strong>. V lište sú tieto nástroje:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Nástroj</th>
+<th>Ako sa používa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Výber</strong></td>
+<td>bežný kurzor, nič nevytvára</td>
+</tr>
+<tr>
+<td><strong>Zvýrazniť</strong>, <strong>Podčiarknuť</strong>, <strong>Prečiarknuť</strong></td>
+<td>označte text myšou ťahaním. Ak zapnete voľbu <strong>Pridať komentár k označeniu</strong>, program sa hneď opýta aj na text komentára</td>
+</tr>
+<tr>
+<td><strong>Kresliť</strong></td>
+<td>voľné kreslenie myšou, hrúbku čiary vyberiete v lište (1 až 6 pt)</td>
+</tr>
+<tr>
+<td><strong>Poznámka (komentár)</strong></td>
+<td>kliknite na miesto na strane a napíšte text poznámky</td>
+</tr>
+<tr>
+<td><strong>Textové pole</strong></td>
+<td>ťahajte obdĺžnik a napíšte text, ktorý sa zobrazí priamo na strane</td>
+</tr>
+<tr>
+<td><strong>Farby</strong></td>
+<td>šesť farebných krúžkov určuje farbu ďalšieho komentára</td>
+</tr>
+</tbody>
+</table></div>
+<figure><img src="obrazky/05a-komentar-dialog.png" alt="Pridanie poznámky" loading="lazy"><figcaption>Pridanie poznámky</figcaption></figure>
+<p>V pravom paneli je pole <strong>Autor komentárov</strong> (vaše meno sa zapíše ku každému komentáru) a zoznam všetkých komentárov v dokumente. Pri každom môžete zvoliť <strong>Prejsť</strong> (skok na miesto), <strong>Pridať komentár</strong> alebo <strong>Upraviť komentár</strong> a <strong>Zmazať</strong>.</p>
+<figure><img src="obrazky/05-komentare.png" alt="Režim Komentáre so zvýraznením, podčiarknutím a poznámkou" loading="lazy"><figcaption>Režim Komentáre so zvýraznením, podčiarknutím a poznámkou</figcaption></figure></section><section id="k5-uprava-textu" hidden><h1><span>5</span>Úprava textu</h1><p>V režime <strong>Upraviť text</strong> kliknite na riadok textu v dokumente. Otvorí sa malé pole s textom riadka: prepíšte ho, <strong>Enter</strong> zmenu potvrdí a <strong>Esc</strong> ju zruší.</p>
+<figure><img src="obrazky/06-uprava-textu.png" alt="Úprava riadka textu" loading="lazy"><figcaption>Úprava riadka textu</figcaption></figure>
+<p>Tlačidlo <strong>Nájsť a nahradiť všade…</strong> nahradí slovo alebo frázu naraz na aktuálnej strane alebo v celom dokumente. Môžete zapnúť rozlišovanie veľkých a malých písmen.</p>
+<figure><img src="obrazky/07-nahradit.png" alt="Nájsť a nahradiť" loading="lazy"><figcaption>Nájsť a nahradiť</figcaption></figure>
+<p><strong>Dôležité:</strong> úprava je obmedzená. Pôvodný text sa prekryje bielym obdĺžnikom a nový sa napíše písmom DejaVu Sans. Pôvodné písmo, farba ani zalamovanie sa nezachovajú. Pri predvolenom nastavení zostane pôvodný text v súbore pod prekrytím (dá sa skopírovať). Voľba <strong>Pôvodný text natrvalo odstrániť</strong> ho odstráni, ale upravené strany sa zmenia na obrázok.</p>
+<p>Ak potrebujete text voľne prepisovať, použite <strong>Uložiť ako Word</strong> (pozri kapitolu 13).</p></section><section id="k6-formulare" hidden><h1><span>6</span>Formuláre</h1><p>V režime <strong>Formuláre</strong> stačí kliknúť do polí a vyplniť ich: textové polia, zaškrtávacie políčka aj rozbaľovacie zoznamy. Vyplnené hodnoty sa zapíšu do dokumentu pri uložení.</p>
+<figure><img src="obrazky/08-formulare.png" alt="Vyplnenie formulára" loading="lazy"><figcaption>Vyplnenie formulára</figcaption></figure>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Tlačidlo</th>
+<th>Čo robí</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Zvýrazniť polia</strong></td>
+<td>podfarbí všetky vyplniteľné polia, aby ste žiadne neprehliadli</td>
+</tr>
+<tr>
+<td><strong>Pridať textové pole</strong></td>
+<td>ťahaním obdĺžnika na strane vytvoríte nové pole</td>
+</tr>
+<tr>
+<td><strong>Pridať zaškrtávacie pole</strong></td>
+<td>kliknutím na stranu vytvoríte políčko</td>
+</tr>
+<tr>
+<td><strong>Vymazať údaje</strong></td>
+<td>vyprázdni všetky polia</td>
+</tr>
+<tr>
+<td><strong>Zploštiť formulár</strong></td>
+<td>hodnoty sa natrvalo stanú súčasťou strany a polia zaniknú (už sa nedajú meniť)</td>
+</tr>
+</tbody>
+</table></div></section><section id="k7-podpis" hidden><h1><span>7</span>Podpis</h1><p>Režim <strong>Podpis</strong> ponúka dva druhy podpisu.</p>
+<p><strong>Vizuálny podpis</strong> je obrázok na strane. Ukazuje podpis, ale nemá právnu váhu elektronického podpisu.</p>
+<ol>
+<li>Kliknite na <strong>Nakresliť podpis…</strong> a podpíšte sa myšou, trackpadom, perom alebo prstom. Vyberte farbu (čierna alebo modré pero) a hrúbku. Voľba <strong>Uložiť na budúce</strong> si podpis zapamätá, takže nabudúce ho len vyberiete.</li>
+<li>Kliknite na <strong>Použiť podpis</strong> a potom kliknite alebo ťahajte obdĺžnik na strane, kam má podpis prísť.</li>
+<li>Namiesto kreslenia môžete zvoliť <strong>Vložiť obrázok podpisu…</strong> a vybrať naskenovaný podpis (PNG alebo JPG).</li>
+</ol>
+<figure><img src="obrazky/09-podpis-kreslenie.png" alt="Kreslenie podpisu" loading="lazy"><figcaption>Kreslenie podpisu</figcaption></figure>
+<p><strong>Podpis certifikátom</strong> vloží do dokumentu kryptografický podpis, ktorý odhalí akúkoľvek neskoršiu zmenu.</p>
+<ol>
+<li>Kliknite na <strong>Podpísať certifikátom…</strong>.</li>
+<li>Zvoľte <strong>Vybrať certifikát…</strong> (súbor <code>.p12</code> alebo <code>.pfx</code>) a zadajte jeho heslo.</li>
+<li>Voliteľne vyplňte dôvod, miesto a kontakt. Ak necháte zapnutý <strong>Viditeľný podpis</strong>, umiestnite na strane obdĺžnik s podpisom.</li>
+<li>Kliknite na <strong>Podpísať</strong> a uložte dokument.</li>
+</ol>
+<figure><img src="obrazky/10-podpis-certifikat.png" alt="Podpis certifikátom" loading="lazy"><figcaption>Podpis certifikátom</figcaption></figure>
+<p>Tlačidlo <strong>Overiť podpisy</strong> ukáže podpisy v dokumente a či dokument od podpisu nikto nezmenil.</p>
+<p><strong>Pozor:</strong> podpis certifikátom robte ako úplne posledný krok. Každá ďalšia úprava podpis zneplatní a podpísaný dokument sa nedá chrániť heslom.</p></section><section id="k8-strany" hidden><h1><span>8</span>Strany</h1><p>V režime <strong>Strany</strong> vidíte všetky strany ako dlaždice.</p>
+<ul>
+<li><strong>Výber strán:</strong> kliknite na stranu, s klávesom <strong>Ctrl</strong> (⌘) pridáte ďalšie, so <strong>Shift</strong> vyberiete rozsah.</li>
+<li><strong>Poradie:</strong> stranu presuňte ťahaním myšou na nové miesto.</li>
+<li><strong>Otočiť vľavo / vpravo, Zmazať, Vložiť prázdnu</strong> pracujú s vybranými stranami.</li>
+</ul>
+<figure><img src="obrazky/11-strany.png" alt="Správa strán" loading="lazy"><figcaption>Správa strán</figcaption></figure>
+<p><strong>Zlúčiť PDF…</strong> pridá k otvorenému dokumentu ďalšie súbory. Poradie súborov meníte šípkami, pri každom môžete zadať, ktoré strany sa majú použiť (napr. <code>1-3,5</code>). Prázdne pole znamená všetky strany.</p>
+<figure><img src="obrazky/13-zlucit.png" alt="Zlúčenie PDF" loading="lazy"><figcaption>Zlúčenie PDF</figcaption></figure>
+<p><strong>Rozdeliť…</strong> rozdelí dokument po zadanom počte strán, podľa rozsahov alebo podľa záložiek najvyššej úrovne. V aplikácii vyberiete priečinok, kam sa časti uložia.</p>
+<figure><img src="obrazky/12-rozdelit.png" alt="Rozdelenie dokumentu" loading="lazy"><figcaption>Rozdelenie dokumentu</figcaption></figure>
+<p><strong>Extrahovať…</strong> uloží vybrané strany ako nový PDF. <strong>Exportovať obrázky…</strong> uloží strany ako PNG alebo JPG.</p>
+<p>Zlúčenie mení otvorený dokument (dá sa vrátiť tlačidlom Späť). Rozdelenie, extrakcia a export ukladajú nové súbory a otvorený dokument nemenia.</p></section><section id="k9-ocr" hidden><h1><span>9</span>OCR: text zo skenov</h1><p>Naskenovaný dokument je len obrázok: nedá sa v ňom hľadať ani kopírovať text. OCR text rozpozná.</p>
+<ol>
+<li>Otvorte sken a prepnite sa do režimu <strong>OCR</strong>.</li>
+<li>Kliknite na <strong>Rozpoznať text…</strong>.</li>
+<li>Zvoľte jazyk (slovenčina, čeština, angličtina alebo ich kombinácie), kvalitu (odporúča sa aspoň 200 DPI) a strany: všetky, aktuálnu alebo rozsah.</li>
+<li>Kliknite na <strong>Rozpoznať</strong>. Spracovanie trvá niekoľko sekúnd na stranu a prebieha na vašom počítači.</li>
+</ol>
+<figure><img src="obrazky/21-ocr-dialog.png" alt="Nastavenie OCR" loading="lazy"><figcaption>Nastavenie OCR</figcaption></figure>
+<p>Po rozpoznaní pravý panel ukáže počet slov a ďalšie možnosti. V dokumente už môžete hľadať a kopírovať text, riadky prepisovať v režime <strong>Upraviť text</strong>, uložiť text ako <strong>Word</strong> alebo <strong>.txt</strong>, prípadne uložiť PDF s textovou vrstvou tlačidlom <strong>Uložiť</strong>.</p>
+<figure><img src="obrazky/22-ocr-hotovo.png" alt="Výsledok OCR" loading="lazy"><figcaption>Výsledok OCR</figcaption></figure>
+<p>Presnosť závisí od kvality skenu. Rovné, ostré strany s rozlíšením aspoň 200 DPI dávajú najlepšie výsledky.</p></section><section id="k10-ochrana-heslom" hidden><h1><span>10</span>Ochrana heslom</h1><p>V režime <strong>Ochrana</strong> kliknite na <strong>Nastaviť heslo…</strong>.</p>
+<ul>
+<li><strong>Heslo na otvorenie:</strong> bez neho dokument nikto neotvorí (šifrovanie AES-256). Heslo si zapíšte, bez neho sa dokument nedá obnoviť.</li>
+<li><strong>Heslo vlastníka</strong> (nepovinné): chráni obmedzenia pred zmenou.</li>
+<li><strong>Povoliť tlač, kopírovanie textu, úpravy:</strong> obmedzenia pre ostatných.</li>
+</ul>
+<figure><img src="obrazky/14-ochrana.png" alt="Ochrana heslom" loading="lazy"><figcaption>Ochrana heslom</figcaption></figure>
+<p>Ochrana sa použije pri uložení dokumentu. Ochranu zmeníte alebo zrušíte tým istým tlačidlom (<strong>Zmeniť ochranu…</strong>). <strong>Odstrániť metadáta</strong> vymaže autora, názov a ďalšie skryté údaje.</p>
+<p>Obmedzenia tlače a kopírovania dodržiavajú len programy, ktoré ich rešpektujú. Skutočnou ochranou je iba heslo na otvorenie.</p></section><section id="k11-redakcia" hidden><h1><span>11</span>Redakcia: trvalé zakrytie</h1><p>Redakcia natrvalo odstráni citlivé údaje (rodné čísla, sumy, mená), nielen ich prekryje.</p>
+<ol>
+<li>V režime <strong>Redakcia</strong> zvoľte <strong>Označiť oblasť</strong> a ťahajte obdĺžnik cez obsah, alebo kliknite na <strong>Nájsť a označiť text…</strong> a zadajte hľadaný text.</li>
+<li>Skontrolujte označenia v pravom paneli. Nechcené zmažete, tlačidlo <strong>Prejsť</strong> ukáže miesto.</li>
+<li>Kliknite na <strong>Zakryť natrvalo</strong> a potvrďte.</li>
+</ol>
+<figure><img src="obrazky/15-redakcia.png" alt="Redakcia nájdeného textu" loading="lazy"><figcaption>Redakcia nájdeného textu</figcaption></figure>
+<p>Strany s redakciou sa zmenia na obrázky (súbor bude väčší a text sa dá obnoviť len cez OCR). Záložky a neoznačené strany sa nemenia. Po redakcii výsledok vždy skontrolujte.</p></section><section id="k12-nastroje" hidden><h1><span>12</span>Nástroje</h1><figure><img src="obrazky/16-nastroje.png" alt="Režim Nástroje" loading="lazy"><figcaption>Režim Nástroje</figcaption></figure>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Nástroj</th>
+<th>Čo robí</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Porovnať s iným PDF…</strong></td>
+<td>vyberiete druhý súbor a program ukáže rozdiely v texte po stranách</td>
+</tr>
+<tr>
+<td><strong>Zmenšiť veľkosť súboru</strong></td>
+<td>prepíše dokument úspornejšie, bez straty kvality</td>
+</tr>
+<tr>
+<td><strong>Odstrániť metadáta</strong></td>
+<td>vymaže autora, názov, program a ďalšie skryté údaje</td>
+</tr>
+<tr>
+<td><strong>Exportovať obrázky…</strong></td>
+<td>uloží strany ako PNG alebo JPG</td>
+</tr>
+<tr>
+<td><strong>Uložiť ako Word… / Uložiť ako text…</strong></td>
+<td>uloží text dokumentu ako <code>.docx</code> alebo <code>.txt</code></td>
+</tr>
+</tbody>
+</table></div></section><section id="k13-ulozenie-spat-a-znova" hidden><h1><span>13</span>Uloženie, Späť a Znova</h1><ul>
+<li><strong>Uložiť</strong> (Ctrl+S) zapíše zmeny do otvoreného súboru.</li>
+<li>Šípka vedľa <strong>Uložiť</strong> otvorí <strong>Uložiť ako…</strong> (Ctrl+Shift+S): vyberiete formát <strong>PDF</strong> (celý dokument so všetkými úpravami), <strong>Word (.docx)</strong> alebo <strong>Text (.txt)</strong>. Word a text obsahujú len text po odsekoch, bez obrázkov, tabuliek a pôvodného rozloženia. Pri skene treba najprv spustiť OCR.</li>
+<li><strong>Späť</strong> (Ctrl+Z) a <strong>Znova</strong> (Ctrl+Y) vracajú posledné kroky (až 20 krokov). Tooltip tlačidla Späť ukáže, čo sa vráti.</li>
+<li>Ak zatvárate program alebo otvárate iný súbor s neuloženými zmenami, program sa najprv opýta, či ich chcete zahodiť.</li>
+</ul>
+<figure><img src="obrazky/17-ulozit-ako.png" alt="Uložiť ako" loading="lazy"><figcaption>Uložiť ako</figcaption></figure></section><section id="k14-vzhlad-vlastnosti-pomocnik-a-o-programe" hidden><h1><span>14</span>Vzhľad, vlastnosti, pomocník a O programe</h1><p>Ikona mesiaca v hlavičke prepne <strong>tmavé rozhranie</strong>, ikona slnka vráti svetlé. Ak chcete tmavé aj samotné strany dokumentu, použite <strong>Tmavé strany</strong> v plávajúcej navigácii.</p>
+<figure><img src="obrazky/18-tmavy-rezim.png" alt="Tmavé rozhranie" loading="lazy"><figcaption>Tmavé rozhranie</figcaption></figure>
+<p>Ikona <strong>vzhľadu</strong> vedľa nej prepína medzi vzhľadom <strong>Via</strong> (predvolený) a vzhľadom <strong>v štýle Microsoft 365</strong> s pásom nástrojov, ktorý poznáte z Wordu a Excelu. Funkcie sú v oboch rovnaké, mení sa len usporiadanie a farby.</p>
+<figure><img src="obrazky/24-vzhlad-m365.png" alt="Vzhľad v štýle Microsoft 365" loading="lazy"><figcaption>Vzhľad v štýle Microsoft 365</figcaption></figure>
+<p><strong>Vlastnosti</strong> ukážu údaje o súbore: veľkosť, počet strán, formát, autora, program, verziu PDF a dátumy.</p>
+<figure><img src="obrazky/19-vlastnosti.png" alt="Vlastnosti dokumentu" loading="lazy"><figcaption>Vlastnosti dokumentu</figcaption></figure>
+<p><strong>O programe</strong> ukáže verziu, autora (VIAIMAGIA.COM) a QR kód, ktorým môžete podporiť ďalší vývoj.</p>
+<figure><img src="obrazky/20-o-programe.png" alt="O programe" loading="lazy"><figcaption>O programe</figcaption></figure>
+<p><strong>Pomocník</strong> otvoríte klávesom <strong>F1</strong> alebo ikonou <strong>?</strong> v hlavičke. Zobrazí sa na pravej strane okna vedľa dokumentu, rovno na kapitole k režimu, v ktorom práve pracujete. Má obsah, hľadanie a funguje bez internetu. Tlačidlom so šípkami ho roztiahnete na celú šírku, krížikom alebo klávesom <strong>Esc</strong> ho zavriete.</p>
+<figure><img src="obrazky/23-pomocnik.png" alt="Pomocník vedľa dokumentu" loading="lazy"><figcaption>Pomocník vedľa dokumentu</figcaption></figure></section><section id="k15-klavesove-skratky" hidden><h1><span>15</span>Klávesové skratky</h1><p>Na Macu namiesto <strong>Ctrl</strong> používajte <strong>⌘</strong>.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Skratka</th>
+<th>Akcia</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>pomocník k aktuálnemu režimu</td>
+</tr>
+<tr>
+<td>Ctrl+O</td>
+<td>otvoriť súbor</td>
+</tr>
+<tr>
+<td>Ctrl+S</td>
+<td>uložiť</td>
+</tr>
+<tr>
+<td>Ctrl+Shift+S</td>
+<td>uložiť ako (PDF, Word, text)</td>
+</tr>
+<tr>
+<td>Ctrl+Z</td>
+<td>späť</td>
+</tr>
+<tr>
+<td>Ctrl+Y alebo Ctrl+Shift+Z</td>
+<td>znova</td>
+</tr>
+<tr>
+<td>Ctrl+F</td>
+<td>hľadať v dokumente</td>
+</tr>
+<tr>
+<td>Enter / Shift+Enter</td>
+<td>ďalší / predchádzajúci výskyt pri hľadaní</td>
+</tr>
+<tr>
+<td>Ctrl+P</td>
+<td>tlačiť</td>
+</tr>
+<tr>
+<td>Ctrl++ / Ctrl+−</td>
+<td>priblížiť / oddialiť</td>
+</tr>
+<tr>
+<td>Ctrl+0</td>
+<td>priblíženie na šírku strany</td>
+</tr>
+<tr>
+<td>Enter / Esc</td>
+<td>potvrdiť / zrušiť úpravu textu</td>
+</tr>
+</tbody>
+</table></div></section><section id="k16-obmedzenia-a-caste-otazky" hidden><h1><span>16</span>Obmedzenia a časté otázky</h1><p><strong>Prečo systém pri inštalácii varuje?</strong> Inštalátor nie je podpísaný certifikátom výrobcu. Program je bezpečný, postup je v kapitole 1.</p>
+<p><strong>Môžem podpisovať občianskym preukazom s čipom?</strong> Zatiaľ nie. Podpisuje sa len súborom certifikátu <code>.p12</code> / <code>.pfx</code>. Časová pečiatka sa nepripája a overenie nekontroluje dôveryhodnosť certifikačnej autority.</p>
+<p><strong>Prečo upravený text vyzerá inak ako pôvodný?</strong> Úprava textu používa vlastné písmo, pôvodné sa nezachová (kapitola 5).</p>
+<p><strong>Program sa neaktualizuje sám.</strong> Novú verziu treba stiahnuť a nainštalovať ručne.</p>
+<p><strong>Čo program nerobí:</strong> tagovanie pre prístupnosť a validáciu PDF/A.</p>
+<p><strong>Veľké dokumenty:</strong> spracúvajú sa v pamäti počítača. Pri veľmi veľkých súboroch môže byť program pomalší.</p>
+<p><strong>Moje dáta:</strong> program nič neposiela na internet. Všetko, vrátane OCR, beží na vašom počítači.</p></section>
+<section id="res" hidden><h1>Výsledky hľadania</h1><div class="res" id="reslist"></div></section>
+<div class="pn" id="pn"></div>
+</div></main>
+</div>
+<script src="help.js"></script>
+</body>
+</html>

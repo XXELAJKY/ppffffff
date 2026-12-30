@@ -53,7 +53,9 @@ export default function PageThumb(props: {
         /* zrušené */
       }
       page.cleanup();
-    })();
+    })().catch(() => {
+      /* dokument bol medzitým nahradený (napr. po dešifrovaní pri otvorení) */
+    });
     return () => {
       dead = true;
       task?.cancel();

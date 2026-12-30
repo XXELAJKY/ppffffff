@@ -45,7 +45,7 @@ with sync_playwright() as p:
     chk = subprocess.run(['qpdf', '--check', o1], capture_output=True, text=True)
     check('OCR: qpdf nehlási chyby štruktúry', chk.returncode in (0, 3) and 'No syntax or stream encoding errors' in chk.stdout, chk.stdout[-120:])
     pg.get_by_label if False else None
-    pg.get_by_role('button', name='Zobrazenie', exact=True).click(); pg.locator('input[type=search]').fill('zhotovitel'); pg.wait_for_timeout(1500)
+    pg.get_by_role('button', name='Čítať', exact=True).click(); pg.locator('input[type=search]').fill('zhotovitel'); pg.wait_for_timeout(1500)
     check('po OCR sa dá v aplikácii hľadať', pg.locator('.qc').inner_text().strip() not in ('', 'nenájdené'), pg.locator('.qc').inner_text())
     pg.locator('input[type=search]').fill('')
 
