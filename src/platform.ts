@@ -152,3 +152,9 @@ export async function openLink(url: string) {
     await openUrl(url);
   } else window.open(url, '_blank', 'noopener');
 }
+
+/** Otvorí webový alebo e-mailový odkaz z dokumentu v predvolenom programe systému. */
+export async function openDocumentLink(url: string) {
+  if (isTauri()) await (await import('@tauri-apps/api/core')).invoke('open_document_link', { url });
+  else window.open(url, '_blank', 'noopener');
+}
