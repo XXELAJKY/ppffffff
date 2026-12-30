@@ -64,6 +64,13 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
+        .setup(|_app| {
+            // Automatické aktualizácie z GitHub Releases (podpis overený verejným kľúčom z tauri.conf.json).
+            #[cfg(desktop)]
+            _app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![read_file, write_file, startup_file, print_window])
         .build(tauri::generate_context!())
         .expect("chyba pri vytváraní aplikácie");
