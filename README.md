@@ -2,7 +2,7 @@
 
 Ľahká desktopová náhrada Adobe Acrobat Pro pre Windows a macOS. Všetko beží lokálne, žiadne dáta neopúšťajú počítač a program nepotrebuje internet ani účet.
 
-Verzia **0.9.1**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a validácia PDF/A.
+Verzia **0.9.2**. Mimo rozsahu zostáva len tagovanie pre prístupnosť a validácia PDF/A.
 
 **Používateľská príručka so snímkami obrazovky:** [docs/prirucka/PRIRUCKA.md](docs/prirucka/PRIRUCKA.md)
 
